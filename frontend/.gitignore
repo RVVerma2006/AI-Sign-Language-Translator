@@ -5,6 +5,12 @@ node_modules/
 dist/
 dist-ssr/
 
+# Downloaded MediaPipe Assets
+public/models/*
+!public/models/.gitkeep
+public/wasm/
+*.task
+
 # Environment Variables
 .env
 .env.local

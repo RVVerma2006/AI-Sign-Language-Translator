@@ -41,8 +41,12 @@ pnpm-debug.log*
 *.pkl
 *.joblib
 *.safetensors
+*.task
 backend/models/*
 !backend/models/.gitkeep
+frontend/public/models/*
+!frontend/public/models/.gitkeep
+frontend/public/wasm/
 
 # Large Datasets & Raw Media
 dataset/raw/*

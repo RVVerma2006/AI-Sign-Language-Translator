@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Camera from "../components/Camera";
 import TranslationPanel from "../components/TranslationPanel";
 import AudioControls from "../components/AudioControls";
@@ -19,6 +19,16 @@ function Home() {
   const [wsError, setWsError] = useState("");
   const [translationText, setTranslationText] = useState(DEFAULT_MOCK_TEXT);
   const [serverMessage, setServerMessage] = useState("");
+  const [recognitionInfo, setRecognitionInfo] = useState({
+    status: "Model not installed",
+    confidence: null,
+    mode: "static",
+  });
+  const [detectionState, setDetectionState] = useState({
+    extractionStatus: "idle",
+    handCount: 0,
+    hands: [],
+  });
 
   useEffect(() => {
     const service = new TranslationWebSocketService();
@@ -32,7 +42,25 @@ function Home() {
         }
       },
       onMessage: (data) => {
-        if (data?.text) {
+        if (data?.recognition) {
+          const rec = data.recognition;
+          setRecognitionInfo({
+            status: rec.status || "Model not installed",
+            confidence: rec.predicted_sign ? rec.confidence ?? null : null,
+            mode: rec.mode || "static",
+          });
+          if (rec.status === "Recognition ready" && rec.predicted_sign) {
+            setTranslationText(rec.predicted_sign);
+          }
+        } else if (data?.recognition_status) {
+          setRecognitionInfo((prev) => ({
+            ...prev,
+            status: data.recognition_status,
+            confidence: null,
+          }));
+        }
+
+        if (data?.text && !data?.recognition) {
           setTranslationText(data.text);
         }
         if (data?.message) {
@@ -49,8 +77,17 @@ function Home() {
     };
   }, []);
 
+  const handleLandmarksFrame = useCallback((payload) => {
+    wsServiceRef.current?.sendJson(payload);
+  }, []);
+
+  const handleDetectionChange = useCallback((summary) => {
+    setDetectionState(summary);
+  }, []);
+
   const handleClearTranslation = () => {
     setTranslationText(DEFAULT_MOCK_TEXT);
+    setRecognitionInfo((prev) => ({ ...prev, confidence: null }));
   };
 
   const handleReconnect = () => {
@@ -71,7 +108,7 @@ function Home() {
         <div className="header-brand">
           <h1>AI Sign Language Translator</h1>
           <p className="header-subtitle">
-            Real-time webcam preview, WebSocket pipeline, and speech synthesis workspace
+            Real-time MediaPipe hand landmark extraction, WebSocket pipeline, and speech synthesis
           </p>
         </div>
 
@@ -96,7 +133,10 @@ function Home() {
 
       <main className="main-grid">
         <div className="left-column">
-          <Camera />
+          <Camera
+            onLandmarksFrame={handleLandmarksFrame}
+            onDetectionChange={handleDetectionChange}
+          />
         </div>
 
         <div className="right-column">
@@ -106,6 +146,8 @@ function Home() {
             onTestWebSocket={handleTestWebSocket}
             isConnected={wsStatus === "connected"}
             serverMessage={serverMessage}
+            detectionState={detectionState}
+            recognitionInfo={recognitionInfo}
           />
           <AudioControls text={translationText} />
         </div>

@@ -17,6 +17,11 @@ class Settings(BaseSettings):
     port: int = 8000
     cors_origins: List[str] = ["http://localhost:5173"]
     model_dir: str = "models"
+    static_model_filename: str = "static_sign_classifier.keras"
+    static_labels_filename: str = "static_sign_labels.json"
+    dynamic_model_filename: str = "dynamic_sign_classifier.keras"
+    dynamic_labels_filename: str = "dynamic_sign_labels.json"
+    recognition_confidence_threshold: float = 0.7
 
     model_config = SettingsConfigDict(
         env_file=".env",

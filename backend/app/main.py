@@ -5,7 +5,9 @@ import logging
 from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.landmarks import router as landmarks_router
 from app.config import get_settings
+from app.services.gesture_recognition import get_recognition_coordinator
 from app.websocket_handler import handle_translation_websocket
 
 logging.basicConfig(
@@ -20,6 +22,8 @@ app = FastAPI(
     version=settings.app_version,
     description="Real-time AI Sign Language Translator backend API and WebSocket service.",
 )
+
+app.include_router(landmarks_router)
 
 # Allow requests from the React Vite development server
 app.add_middleware(
@@ -45,12 +49,14 @@ async def root() -> dict[str, str]:
 
 @app.get("/health")
 async def health_check() -> dict[str, object]:
-    """Return service health status."""
+    """Return service health and gesture model readiness status."""
+    status = get_recognition_coordinator().get_status()
     return {
         "status": "healthy",
         "service": settings.app_name,
         "version": settings.app_version,
-        "model_loaded": False,
+        "model_loaded": status["model_loaded"],
+        "recognition_status": status["recognition_status"],
     }
 
 

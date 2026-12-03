@@ -5,6 +5,11 @@ import logging
 from typing import Any, Dict, Set
 
 from fastapi import WebSocket, WebSocketDisconnect
+from pydantic import ValidationError
+
+from app.schemas.landmarks import LandmarkFramePayload
+from app.services.gesture_recognition import get_recognition_coordinator
+from app.services.hand_detection import build_landmark_acknowledgement
 
 logger = logging.getLogger(__name__)
 
@@ -35,19 +40,25 @@ manager = ConnectionManager()
 
 
 async def handle_translation_websocket(websocket: WebSocket) -> None:
-    """Handle lifecycle and baseline JSON messaging for /ws/translate."""
+    """Handle lifecycle, landmark validation, and recognition status for /ws/translate."""
     await manager.connect(websocket)
+    coordinator = get_recognition_coordinator()
+    status_info = coordinator.get_status()
 
     try:
-        # Initial handshake response confirming socket connectivity without fake predictions
+        # Initial handshake confirming socket connectivity and real model status
         await manager.send_json(
             websocket,
             {
                 "type": "status",
                 "status": "connected",
                 "text": "Waiting for sign input...",
-                "model_loaded": False,
-                "message": "Connected to translation WebSocket. AI model not loaded yet.",
+                "model_loaded": status_info["model_loaded"],
+                "recognition_status": status_info["recognition_status"],
+                "message": (
+                    f"Connected to translation WebSocket. "
+                    f"Recognition status: {status_info['recognition_status']}."
+                ),
             },
         )
 
@@ -56,10 +67,57 @@ async def handle_translation_websocket(websocket: WebSocket) -> None:
             try:
                 payload = json.loads(raw_message)
             except json.JSONDecodeError:
-                payload = {"raw": raw_message}
+                await manager.send_json(
+                    websocket,
+                    {
+                        "type": "error",
+                        "status": "invalid_json",
+                        "message": "Payload must be valid JSON.",
+                    },
+                )
+                continue
 
-            msg_type = payload.get("type", "message") if isinstance(payload, dict) else "message"
+            if not isinstance(payload, dict):
+                await manager.send_json(
+                    websocket,
+                    {
+                        "type": "error",
+                        "status": "invalid_payload",
+                        "message": "Payload must be a JSON object.",
+                    },
+                )
+                continue
 
+            msg_type = payload.get("type", "message")
+
+            if msg_type == "landmarks":
+                try:
+                    validated = LandmarkFramePayload.model_validate(payload)
+                except ValidationError as exc:
+                    await manager.send_json(
+                        websocket,
+                        {
+                            "type": "error",
+                            "status": "invalid_payload",
+                            "message": "Landmark payload validation failed.",
+                            "details": [
+                                {
+                                    "loc": list(err.get("loc", ())),
+                                    "msg": err.get("msg", "Invalid value"),
+                                    "type": err.get("type", "validation_error"),
+                                }
+                                for err in exc.errors()
+                            ],
+                        },
+                    )
+                    continue
+
+                recognition = coordinator.recognize_frame(validated)
+                ack = build_landmark_acknowledgement(validated, recognition=recognition)
+                await manager.send_json(websocket, ack.model_dump())
+                continue
+
+            current_status = coordinator.get_status()
             await manager.send_json(
                 websocket,
                 {
@@ -67,8 +125,12 @@ async def handle_translation_websocket(websocket: WebSocket) -> None:
                     "status": "ok",
                     "received_type": msg_type,
                     "text": "Waiting for sign input...",
-                    "model_loaded": False,
-                    "message": "Backend WebSocket reachable. Gesture recognition model pending.",
+                    "model_loaded": current_status["model_loaded"],
+                    "recognition_status": current_status["recognition_status"],
+                    "message": (
+                        f"Backend WebSocket reachable. "
+                        f"Recognition status: {current_status['recognition_status']}."
+                    ),
                 },
             )
     except WebSocketDisconnect:

@@ -101,8 +101,25 @@ uvicorn app.main:app --reload
 ```
 
 - **Health Check:** `http://localhost:8000/health`
+- **Landmark Validation REST Endpoint:** `POST http://localhost:8000/api/landmarks`
 - **API Documentation (Swagger UI):** `http://localhost:8000/docs`
 - **WebSocket Endpoint:** `ws://localhost:8000/ws/translate`
+
+## MediaPipe Hand Landmarker Model Setup
+
+The project uses Google's official MediaPipe `hand_landmarker.task` model (excluded from Git via `.gitignore`).
+
+- **Official Source:** `https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`
+- **Frontend Location:** `frontend/public/models/hand_landmarker.task`
+- **Backend Location:** `backend/models/hand_landmarker.task`
+
+Download command (PowerShell, from repository root):
+
+```powershell
+$url = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
+Invoke-WebRequest -Uri $url -OutFile "frontend/public/models/hand_landmarker.task"
+Copy-Item "frontend/public/models/hand_landmarker.task" "backend/models/hand_landmarker.task" -Force
+```
 
 ## Frontend Installation & Execution
 

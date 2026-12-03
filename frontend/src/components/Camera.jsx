@@ -1,64 +1,284 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  clearLandmarkCanvas,
+  createHandLandmarker,
+  drawHandLandmarks,
+} from "../services/handLandmarkerService";
+import {
+  buildLandmarkPayload,
+  extractHandLandmarks,
+} from "../services/landmarkExtractor";
 
-function Camera() {
+const LANDMARK_SEND_INTERVAL_MS = 100;
+
+function formatCameraError(err) {
+  switch (err?.name) {
+    case "NotAllowedError":
+    case "PermissionDeniedError":
+      return "Camera permission denied. Please allow webcam access and try again.";
+    case "NotFoundError":
+    case "DevicesNotFoundError":
+      return "No webcam device found. Please connect a camera and try again.";
+    case "NotReadableError":
+    case "TrackStartError":
+      return "Webcam is already in use by another application.";
+    default:
+      return "Unable to access webcam. Please check camera permissions and device status.";
+  }
+}
+
+function buildHandSignature(extracted) {
+  if (!extracted.handCount) return "0";
+  return extracted.hands
+    .map((h) => `${h.handIndex}:${h.handedness}:${Math.round(h.score * 20)}`)
+    .join("|");
+}
+
+function Camera({ onLandmarksFrame, onDetectionChange }) {
   const videoRef = useRef(null);
+  const canvasRef = useRef(null);
   const streamRef = useRef(null);
-  const [isCameraActive, setIsCameraActive] = useState(false);
-  const [cameraError, setCameraError] = useState("");
+  const landmarkerRef = useRef(null);
+  const rafIdRef = useRef(null);
+  const isRunningRef = useRef(false);
+  const lastVideoTimeRef = useRef(-1);
+  const lastSentTimeRef = useRef(0);
+  const lastUiSignatureRef = useRef("0");
+  const lastHandCountRef = useRef(0);
 
-  const stopCamera = () => {
+  const [cameraStatus, setCameraStatus] = useState("off"); // off | starting | active | error
+  const [extractionStatus, setExtractionStatus] = useState("idle"); // idle | loading | ready | no_hands | extracting | error
+  const [cameraError, setCameraError] = useState("");
+  const [modelError, setModelError] = useState("");
+  const [detectedHands, setDetectedHands] = useState([]);
+
+  const updateDetectionUi = useCallback(
+    (extracted, statusOverride = null) => {
+      const nextStatus =
+        statusOverride ?? (extracted.handCount > 0 ? "extracting" : "no_hands");
+      const signature = `${nextStatus}::${buildHandSignature(extracted)}`;
+
+      if (signature !== lastUiSignatureRef.current) {
+        lastUiSignatureRef.current = signature;
+        setExtractionStatus(nextStatus);
+        const summary = extracted.hands.map((hand) => ({
+          handIndex: hand.handIndex,
+          handedness: hand.handedness,
+          score: hand.score,
+          landmarkCount: hand.landmarks.length,
+        }));
+        setDetectedHands(summary);
+        onDetectionChange?.({
+          extractionStatus: nextStatus,
+          handCount: extracted.handCount,
+          hands: summary,
+        });
+      }
+    },
+    [onDetectionChange]
+  );
+
+  const stopCamera = useCallback(() => {
+    isRunningRef.current = false;
+
+    if (rafIdRef.current !== null) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     }
+
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
-    setIsCameraActive(false);
-  };
+
+    clearLandmarkCanvas(canvasRef.current);
+    lastVideoTimeRef.current = -1;
+    lastHandCountRef.current = 0;
+    lastUiSignatureRef.current = "idle::0";
+
+    setCameraStatus("off");
+    setExtractionStatus("idle");
+    setDetectedHands([]);
+    onDetectionChange?.({
+      extractionStatus: "idle",
+      handCount: 0,
+      hands: [],
+    });
+  }, [onDetectionChange]);
+
+  const ensureLandmarker = useCallback(async () => {
+    if (landmarkerRef.current) {
+      return landmarkerRef.current;
+    }
+
+    setExtractionStatus("loading");
+    setModelError("");
+
+    const instance = await createHandLandmarker();
+    landmarkerRef.current = instance;
+    return instance;
+  }, []);
+
+  const processVideoFrame = useCallback(() => {
+    if (!isRunningRef.current) return;
+
+    const video = videoRef.current;
+    const landmarker = landmarkerRef.current;
+
+    if (
+      video &&
+      landmarker &&
+      video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+      video.videoWidth > 0 &&
+      video.videoHeight > 0
+    ) {
+      if (video.currentTime !== lastVideoTimeRef.current) {
+        lastVideoTimeRef.current = video.currentTime;
+        const nowMs = performance.now();
+        const result = landmarker.detectForVideo(video, nowMs);
+        const extracted = extractHandLandmarks(result);
+
+        drawHandLandmarks(
+          canvasRef.current,
+          extracted.hands,
+          video.videoWidth,
+          video.videoHeight
+        );
+
+        updateDetectionUi(extracted);
+
+        // Stream landmarks to backend only when hands are present or transitioning back to 0
+        const elapsedSinceSend = nowMs - lastSentTimeRef.current;
+        const transitionedToEmpty =
+          extracted.handCount === 0 && lastHandCountRef.current > 0;
+
+        if (
+          (extracted.handCount > 0 && elapsedSinceSend >= LANDMARK_SEND_INTERVAL_MS) ||
+          transitionedToEmpty
+        ) {
+          lastSentTimeRef.current = nowMs;
+          const payload = buildLandmarkPayload(extracted, Date.now());
+          onLandmarksFrame?.(payload);
+        }
+
+        lastHandCountRef.current = extracted.handCount;
+      }
+    }
+
+    if (isRunningRef.current) {
+      rafIdRef.current = requestAnimationFrame(processVideoFrame);
+    }
+  }, [onLandmarksFrame, updateDetectionUi]);
 
   const startCamera = async () => {
+    if (cameraStatus === "starting" || cameraStatus === "active") return;
+
     setCameraError("");
+    setModelError("");
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setCameraStatus("error");
       setCameraError("Webcam access is not supported in this browser.");
       return;
     }
 
+    setCameraStatus("starting");
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
-        audio: false,
-      });
+      const [stream] = await Promise.all([
+        navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
+          audio: false,
+        }),
+        ensureLandmarker().catch((err) => {
+          setModelError(
+            "Hand landmarker model failed to load. Check /models/hand_landmarker.task."
+          );
+          setExtractionStatus("error");
+          throw err;
+        }),
+      ]);
+
+      const video = videoRef.current;
+      if (!video) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
 
       streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-      }
-      setIsCameraActive(true);
+      video.srcObject = stream;
+      await video.play();
+
+      isRunningRef.current = true;
+      lastVideoTimeRef.current = -1;
+      setCameraStatus("active");
+      setExtractionStatus("no_hands");
+
+      rafIdRef.current = requestAnimationFrame(processVideoFrame);
     } catch (err) {
-      setCameraError(
-        err?.name === "NotAllowedError"
-          ? "Camera permission denied. Please allow webcam access and try again."
-          : "Unable to access webcam. Please check that a camera is connected."
-      );
-      stopCamera();
+      if (err?.name) {
+        setCameraError(formatCameraError(err));
+        setCameraStatus("error");
+      } else {
+        setCameraStatus("off");
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+      }
     }
   };
 
   useEffect(() => {
     return () => {
       stopCamera();
+      if (landmarkerRef.current) {
+        landmarkerRef.current.close();
+        landmarkerRef.current = null;
+      }
     };
-  }, []);
+  }, [stopCamera]);
+
+  const isCameraActive = cameraStatus === "active";
+  const isStarting = cameraStatus === "starting";
+
+  const extractionLabelMap = {
+    idle: "Idle",
+    loading: "Loading Model...",
+    ready: "Ready",
+    no_hands: "No Hands",
+    extracting: `Tracking (${detectedHands.length})`,
+    error: "Model Error",
+  };
 
   return (
     <section className="card camera-card" aria-label="Webcam Preview">
       <div className="card-header">
-        <h2>Webcam Preview</h2>
-        <span className={`badge ${isCameraActive ? "badge-active" : "badge-idle"}`}>
-          {isCameraActive ? "Camera On" : "Camera Off"}
-        </span>
+        <h2>Webcam &amp; Hand Detection</h2>
+        <div className="badge-group">
+          <span className={`badge ${isCameraActive ? "badge-active" : "badge-idle"}`}>
+            {cameraStatus === "starting"
+              ? "Starting..."
+              : isCameraActive
+              ? "Camera On"
+              : "Camera Off"}
+          </span>
+          <span
+            className={`badge ${
+              extractionStatus === "extracting"
+                ? "badge-active"
+                : extractionStatus === "error"
+                ? "badge-error"
+                : "badge-idle"
+            }`}
+          >
+            {extractionLabelMap[extractionStatus] || "Idle"}
+          </span>
+        </div>
       </div>
 
       <div className="video-container">
@@ -69,14 +289,42 @@ function Camera() {
           muted
           className={`video-preview ${isCameraActive ? "visible" : "hidden"}`}
         />
+        <canvas
+          ref={canvasRef}
+          className={`landmark-canvas ${isCameraActive ? "visible" : "hidden"}`}
+          aria-hidden="true"
+        />
         {!isCameraActive && (
           <div className="video-placeholder">
-            <p className="placeholder-title">Camera is currently stopped</p>
+            <p className="placeholder-title">
+              {isStarting ? "Initializing camera and MediaPipe..." : "Camera is currently stopped"}
+            </p>
             <p className="placeholder-subtitle">
-              Click <strong>Start Camera</strong> to preview your webcam feed.
+              Click <strong>Start Camera</strong> to enable live hand landmark detection.
             </p>
           </div>
         )}
+      </div>
+
+      <div className="hand-telemetry" aria-live="polite">
+        <div className="telemetry-item">
+          <span className="telemetry-label">Detected Hands:</span>
+          <span className="telemetry-value">{detectedHands.length} / 2</span>
+        </div>
+        <div className="telemetry-item">
+          <span className="telemetry-label">Hands:</span>
+          <span className="telemetry-hands">
+            {detectedHands.length > 0 ? (
+              detectedHands.map((hand) => (
+                <span key={hand.handIndex} className="hand-pill">
+                  {hand.handedness} ({Math.round(hand.score * 100)}%) · {hand.landmarkCount} pts
+                </span>
+              ))
+            ) : (
+              <span className="telemetry-muted">None</span>
+            )}
+          </span>
+        </div>
       </div>
 
       {cameraError && (
@@ -84,23 +332,25 @@ function Camera() {
           {cameraError}
         </p>
       )}
+      {modelError && (
+        <p className="error-banner" role="alert">
+          {modelError}
+        </p>
+      )}
 
       <div className="button-group">
         <button
           type="button"
-          className="btn btn-primary"
-          onClick={startCamera}
-          disabled={isCameraActive}
+          className={`btn ${isCameraActive ? "btn-danger" : "btn-primary"}`}
+          onClick={isCameraActive ? stopCamera : startCamera}
+          disabled={isStarting}
+          aria-pressed={isCameraActive}
         >
-          Start Camera
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={stopCamera}
-          disabled={!isCameraActive}
-        >
-          Stop Camera
+          {isStarting
+            ? "Starting..."
+            : isCameraActive
+            ? "Stop Camera"
+            : "Start Camera"}
         </button>
       </div>
     </section>

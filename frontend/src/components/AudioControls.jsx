@@ -72,19 +72,12 @@ function AudioControls({ text }) {
       <div className="button-group">
         <button
           type="button"
-          className="btn btn-primary"
-          onClick={handleSpeak}
-          disabled={!isSupported || !text?.trim()}
+          className={`btn ${isSpeaking ? "btn-danger" : "btn-primary"}`}
+          onClick={isSpeaking ? handleStop : handleSpeak}
+          disabled={!isSpeaking && (!isSupported || !text?.trim())}
+          aria-pressed={isSpeaking}
         >
-          Speak Translation
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={handleStop}
-          disabled={!isSpeaking}
-        >
-          Stop Audio
+          {isSpeaking ? "Stop Audio" : "Speak Translation"}
         </button>
       </div>
     </section>
