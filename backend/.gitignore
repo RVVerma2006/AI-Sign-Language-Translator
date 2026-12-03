@@ -1,0 +1,29 @@
+# Virtual Environment
+.venv/
+venv/
+
+# Python Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment Variables
+.env
+.env.local
+
+# Model Checkpoints & Weights
+models/*
+!models/.gitkeep
+*.h5
+*.hdf5
+*.keras
+*.pb
+*.tflite
+*.onnx
+*.ckpt
+
+# Logs & Cache
+*.log
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

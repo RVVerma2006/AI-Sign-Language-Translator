@@ -1,0 +1,60 @@
+"""FastAPI application entry point."""
+
+import logging
+
+from fastapi import FastAPI, WebSocket
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import get_settings
+from app.websocket_handler import handle_translation_websocket
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+
+settings = get_settings()
+
+app = FastAPI(
+    title=settings.app_name,
+    version=settings.app_version,
+    description="Real-time AI Sign Language Translator backend API and WebSocket service.",
+)
+
+# Allow requests from the React Vite development server
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/")
+async def root() -> dict[str, str]:
+    """Return basic service metadata."""
+    return {
+        "name": settings.app_name,
+        "version": settings.app_version,
+        "status": "initialized",
+        "websocket_endpoint": "/ws/translate",
+        "docs_url": "/docs",
+    }
+
+
+@app.get("/health")
+async def health_check() -> dict[str, object]:
+    """Return service health status."""
+    return {
+        "status": "healthy",
+        "service": settings.app_name,
+        "version": settings.app_version,
+        "model_loaded": False,
+    }
+
+
+@app.websocket("/ws/translate")
+async def translate_websocket(websocket: WebSocket) -> None:
+    """WebSocket endpoint for real-time translation communication."""
+    await handle_translation_websocket(websocket)
