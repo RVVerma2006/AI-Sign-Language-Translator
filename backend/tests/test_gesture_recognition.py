@@ -214,6 +214,44 @@ class TestStaticAndDynamicRecognizers(unittest.TestCase):
             self.assertEqual(two_hand_res.hand_count, 2)
             self.assertEqual(two_hand_res.handedness, ["Left", "Right"])
 
+    def test_low_confidence_returns_uncertain_status(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            model_file = Path(tmpdir) / "static.keras"
+            labels_file = Path(tmpdir) / "labels.json"
+            meta_file = Path(tmpdir) / "meta.json"
+            model_file.write_bytes(b"stub")
+            labels_file.write_text(json.dumps(["A", "B"]), encoding="utf-8")
+            meta_file.write_text(json.dumps({"model_version": "1.0.0", "input_shape": [128]}), encoding="utf-8")
+
+            dummy_model = _DummyKerasModel([0.40, 0.60])
+            recognizer = StaticGestureRecognizer(
+                model_path=model_file,
+                labels_path=labels_file,
+                metadata_path=meta_file,
+                confidence_threshold=0.85,
+                model_loader=lambda _p: dummy_model,
+            )
+            self.assertEqual(recognizer.load_model(), RecognitionStatus.RECOGNITION_READY)
+
+            res = recognizer.recognize(make_frame_payload([make_hand_data(0, "Right")]))
+            self.assertEqual(res.status, RecognitionStatus.UNCERTAIN)
+            self.assertIsNone(res.predicted_sign)
+            self.assertAlmostEqual(res.confidence or 0.0, 0.60, places=4)
+            self.assertEqual(res.model_version, "1.0.0")
+
+    def test_model_shape_mismatch_marks_unavailable(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            model_file = Path(tmpdir) / "bad_shape.keras"
+            model_file.write_bytes(b"stub")
+            bad_model = _DummyKerasModel([0.1, 0.9])
+            bad_model.input_shape = (None, 64)
+
+            recognizer = StaticGestureRecognizer(
+                model_path=model_file,
+                model_loader=lambda _p: bad_model,
+            )
+            self.assertEqual(recognizer.load_model(), RecognitionStatus.RECOGNITION_UNAVAILABLE)
+
     def test_runtime_inference_failure_returns_unavailable(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             model_file = Path(tmpdir) / "static.keras"

@@ -70,6 +70,10 @@ class LandmarkAcknowledgement(BaseModel):
     hand_count: int
     hands_summary: List[HandSummary]
     model_loaded: bool = False
+    model_version: Optional[str] = None
     text: str = "Waiting for sign input..."
+    smoothed_letter: Optional[str] = None
+    committed_letter: Optional[str] = None
+    accumulated_text: str = ""
     message: str
     recognition: Optional[RecognitionResult] = None

@@ -38,6 +38,8 @@ pnpm-debug.log*
 *.pth
 *.ckpt
 *.weights
+*.weights.h5
+*.savedmodel/
 *.pkl
 *.joblib
 *.safetensors
@@ -53,6 +55,8 @@ dataset/raw/*
 dataset/processed/*
 !dataset/raw/.gitkeep
 !dataset/processed/.gitkeep
+_kagglehub_cache*/
+*.archive
 *.csv
 *.parquet
 *.npy

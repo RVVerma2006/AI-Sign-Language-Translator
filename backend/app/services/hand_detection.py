@@ -38,9 +38,53 @@ def normalize_landmarks(landmarks: Sequence[Dict[str, float]]) -> List[Dict[str,
     ]
 
 
+def normalize_hand_group(
+    hands_landmarks: Sequence[Sequence[Dict[str, float]]],
+) -> List[List[Dict[str, float]]]:
+    """Normalize 1 or 2 hands using a shared coordinate frame.
+
+    - For 1 hand: delegates to wrist-relative + max-span normalization via normalize_landmarks().
+    - For 2 hands: translates both hands around the midpoint of both wrists and scales
+      by the shared max 3D Euclidean span across all 42 landmarks so two-hand relative
+      positions, crossings, and distances are preserved.
+    """
+    if not hands_landmarks:
+        return []
+    if len(hands_landmarks) == 1:
+        return [normalize_landmarks(hands_landmarks[0])]
+    if len(hands_landmarks) != 2:
+        raise ValueError(f"Expected 1 or 2 hands, got {len(hands_landmarks)}.")
+
+    for hand in hands_landmarks:
+        if len(hand) != HAND_LANDMARK_COUNT:
+            raise ValueError(f"Expected {HAND_LANDMARK_COUNT} landmarks, got {len(hand)}.")
+
+    hand_arrays = [
+        np.array([[lm["x"], lm["y"], lm["z"]] for lm in hand], dtype=np.float32)
+        for hand in hands_landmarks
+    ]
+    shared_origin = (hand_arrays[0][0] + hand_arrays[1][0]) * np.float32(0.5)
+    centered_list = [arr - shared_origin for arr in hand_arrays]
+    all_centered = np.concatenate(centered_list, axis=0)
+    max_distance = float(np.max(np.linalg.norm(all_centered, axis=1)))
+    scale = max_distance if max_distance > 1e-6 else 1.0
+
+    result: List[List[Dict[str, float]]] = []
+    for centered in centered_list:
+        scaled = centered / scale
+        result.append(
+            [
+                {"x": float(point[0]), "y": float(point[1]), "z": float(point[2])}
+                for point in scaled
+            ]
+        )
+    return result
+
+
 def build_landmark_acknowledgement(
     payload: LandmarkFramePayload,
     recognition: Optional[RecognitionResult] = None,
+    smoother_state: Optional[Dict[str, Optional[str]]] = None,
 ) -> LandmarkAcknowledgement:
     """Create a structured acknowledgement for a validated landmark frame payload."""
     hands_summary = [
@@ -54,11 +98,17 @@ def build_landmark_acknowledgement(
     ]
 
     model_loaded = recognition.model_loaded if recognition else False
-    text = (
-        recognition.predicted_sign
-        if recognition and recognition.predicted_sign
-        else "Waiting for sign input..."
-    )
+    model_version = recognition.model_version if recognition else None
+    smoothed_letter = smoother_state.get("smoothed_letter") if smoother_state else None
+    committed_letter = smoother_state.get("committed_letter") if smoother_state else None
+    accumulated_text = (smoother_state.get("accumulated_text") or "") if smoother_state else ""
+
+    if accumulated_text:
+        text = accumulated_text
+    elif recognition and recognition.predicted_sign:
+        text = recognition.predicted_sign
+    else:
+        text = "Waiting for sign input..."
 
     if recognition and recognition.predicted_sign:
         note = recognition.message
@@ -74,7 +124,11 @@ def build_landmark_acknowledgement(
         hand_count=payload.hand_count,
         hands_summary=hands_summary,
         model_loaded=model_loaded,
+        model_version=model_version,
         text=text,
+        smoothed_letter=smoothed_letter,
+        committed_letter=committed_letter,
+        accumulated_text=accumulated_text,
         message=note,
         recognition=recognition,
     )
@@ -126,11 +180,13 @@ class HandDetector:
             result = self._landmarker.detect(mp_image)
 
         extracted_hands: List[Dict[str, Any]] = []
+        raw_hands_list: List[List[Dict[str, float]]] = []
         for idx, hand_landmarks in enumerate(result.hand_landmarks):
             raw_landmarks = [
                 {"x": float(lm.x), "y": float(lm.y), "z": float(lm.z)}
                 for lm in hand_landmarks
             ]
+            raw_hands_list.append(raw_landmarks)
             handedness_list = result.handedness[idx] if idx < len(result.handedness) else []
             handedness = handedness_list[0].category_name if handedness_list else "Unknown"
             score = float(handedness_list[0].score) if handedness_list else 0.0
@@ -141,9 +197,14 @@ class HandDetector:
                     "handedness": handedness,
                     "score": score,
                     "landmarks": raw_landmarks,
-                    "normalized_landmarks": normalize_landmarks(raw_landmarks),
+                    "normalized_landmarks": [],
                 }
             )
+
+        if raw_hands_list:
+            normalized_group = normalize_hand_group(raw_hands_list[:2])
+            for idx, norm in enumerate(normalized_group):
+                extracted_hands[idx]["normalized_landmarks"] = norm
 
         return extracted_hands
 

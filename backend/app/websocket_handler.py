@@ -1,5 +1,6 @@
-"""WebSocket connection management and translation endpoint handler."""
+"""WebSocket connection management and real-time translation endpoint handler."""
 
+import asyncio
 import json
 import logging
 from typing import Any, Dict, Set
@@ -7,9 +8,11 @@ from typing import Any, Dict, Set
 from fastapi import WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
+from app.config import get_settings
 from app.schemas.landmarks import LandmarkFramePayload
 from app.services.gesture_recognition import get_recognition_coordinator
 from app.services.hand_detection import build_landmark_acknowledgement
+from app.services.text_processor import TemporalSignSmoother
 
 logger = logging.getLogger(__name__)
 
@@ -40,10 +43,18 @@ manager = ConnectionManager()
 
 
 async def handle_translation_websocket(websocket: WebSocket) -> None:
-    """Handle lifecycle, landmark validation, and recognition status for /ws/translate."""
+    """Handle lifecycle, non-blocking recognition, smoothing, and text controls for /ws/translate."""
     await manager.connect(websocket)
+    settings = get_settings()
     coordinator = get_recognition_coordinator()
     status_info = coordinator.get_status()
+    static_info = status_info.get("static", {})
+
+    smoother = TemporalSignSmoother(
+        window_size=settings.smoothing_window_size,
+        min_consensus=settings.smoothing_min_consensus,
+        release_frames=settings.repeat_release_frames,
+    )
 
     try:
         # Initial handshake confirming socket connectivity and real model status
@@ -53,7 +64,9 @@ async def handle_translation_websocket(websocket: WebSocket) -> None:
                 "type": "status",
                 "status": "connected",
                 "text": "Waiting for sign input...",
+                "accumulated_text": "",
                 "model_loaded": status_info["model_loaded"],
+                "model_version": static_info.get("model_version"),
                 "recognition_status": status_info["recognition_status"],
                 "message": (
                     f"Connected to translation WebSocket. "
@@ -112,9 +125,71 @@ async def handle_translation_websocket(websocket: WebSocket) -> None:
                     )
                     continue
 
-                recognition = coordinator.recognize_frame(validated)
-                ack = build_landmark_acknowledgement(validated, recognition=recognition)
-                await manager.send_json(websocket, ack.model_dump())
+                try:
+                    # Offload TensorFlow inference to a worker thread so the async loop stays responsive
+                    recognition = await asyncio.to_thread(coordinator.recognize_frame, validated)
+                    smoother_state = smoother.process_prediction(
+                        recognition.predicted_sign,
+                        recognition.status,
+                    )
+                    ack = build_landmark_acknowledgement(
+                        validated,
+                        recognition=recognition,
+                        smoother_state=smoother_state,
+                    )
+                    await manager.send_json(websocket, ack.model_dump())
+                except Exception as exc:
+                    logger.exception("Inference error in WebSocket frame handler: %s", exc)
+                    await manager.send_json(
+                        websocket,
+                        {
+                            "type": "error",
+                            "status": "inference_error",
+                            "message": "Recognition inference failed; WebSocket connection kept active.",
+                            "accumulated_text": smoother.accumulated_text,
+                        },
+                    )
+                continue
+
+            if msg_type == "text_control":
+                action = payload.get("action")
+                committed_letter = None
+                smoothed_letter = None
+
+                if action == "space":
+                    accumulated = smoother.add_space()
+                elif action == "backspace":
+                    accumulated = smoother.backspace()
+                elif action == "clear":
+                    accumulated = smoother.clear()
+                elif action == "confirm_repeat":
+                    state = smoother.confirm_repeat()
+                    accumulated = state["accumulated_text"] or ""
+                    committed_letter = state["committed_letter"]
+                    smoothed_letter = state["smoothed_letter"]
+                else:
+                    await manager.send_json(
+                        websocket,
+                        {
+                            "type": "error",
+                            "status": "invalid_action",
+                            "message": f"Unsupported text_control action: {action}",
+                        },
+                    )
+                    continue
+
+                await manager.send_json(
+                    websocket,
+                    {
+                        "type": "text_update",
+                        "status": "ok",
+                        "action": action,
+                        "smoothed_letter": smoothed_letter,
+                        "committed_letter": committed_letter,
+                        "accumulated_text": accumulated,
+                        "text": accumulated or "Waiting for sign input...",
+                    },
+                )
                 continue
 
             current_status = coordinator.get_status()
@@ -124,8 +199,10 @@ async def handle_translation_websocket(websocket: WebSocket) -> None:
                     "type": "test_response",
                     "status": "ok",
                     "received_type": msg_type,
-                    "text": "Waiting for sign input...",
+                    "text": smoother.accumulated_text or "Waiting for sign input...",
+                    "accumulated_text": smoother.accumulated_text,
                     "model_loaded": current_status["model_loaded"],
+                    "model_version": current_status.get("static", {}).get("model_version"),
                     "recognition_status": current_status["recognition_status"],
                     "message": (
                         f"Backend WebSocket reachable. "

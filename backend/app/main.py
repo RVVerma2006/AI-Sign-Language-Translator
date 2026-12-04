@@ -1,5 +1,6 @@
 """FastAPI application entry point."""
 
+from contextlib import asynccontextmanager
 import logging
 
 from fastapi import FastAPI, WebSocket
@@ -14,13 +15,29 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
+logger = logging.getLogger(__name__)
 
 settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Load installed gesture recognition models once at backend startup."""
+    coordinator = get_recognition_coordinator()
+    status = coordinator.get_status()
+    logger.info(
+        "Gesture recognition startup status: %s (model_loaded=%s)",
+        status["recognition_status"],
+        status["model_loaded"],
+    )
+    yield
+
 
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
     description="Real-time AI Sign Language Translator backend API and WebSocket service.",
+    lifespan=lifespan,
 )
 
 app.include_router(landmarks_router)
@@ -56,6 +73,7 @@ async def health_check() -> dict[str, object]:
         "service": settings.app_name,
         "version": settings.app_version,
         "model_loaded": status["model_loaded"],
+        "model_version": status.get("static", {}).get("model_version"),
         "recognition_status": status["recognition_status"],
     }
 

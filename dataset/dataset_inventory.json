@@ -1,0 +1,829 @@
+{
+  "generated_at": "2026-12-04",
+  "raw_directory": "c:\\AI_Sign_Laguage_Translater\\dataset\\raw",
+  "total_datasets": 13,
+  "total_files": 392253,
+  "total_size_mb": 4865.68,
+  "datasets": [
+    {
+      "dataset_name": "asl-alphabet",
+      "title": "ASL Alphabet",
+      "kaggle_handle": "grassknoted/asl-alphabet",
+      "source_url": "https://www.kaggle.com/datasets/grassknoted/asl-alphabet",
+      "creator": "Akash",
+      "license": "GPL 2",
+      "language": "ASL",
+      "total_files": 87028,
+      "size_mb": 1055.21,
+      "num_classes": 29,
+      "class_labels_summary": "A-Z plus del, nothing, space (3,000 train images/class; 28 flat test images)",
+      "image_count": 87028,
+      "video_count": 0,
+      "data_file_count": 0,
+      "annotation_format": "Directory-per-class RGB JPEG images for train; flat filename-labeled JPEGs for test",
+      "landmark_format": "None (200x200 RGB; 10/15 MediaPipe sample detection rate, 0/15 two-hand)",
+      "landmarks_per_hand": null,
+      "handedness_available": false,
+      "temporal_sequences": false,
+      "image_sample": {
+        "sampled_count": 90,
+        "dimensions": {
+          "200x200": 90
+        },
+        "modes": {
+          "RGB": 90
+        },
+        "corrupted_samples": [],
+        "duplicate_hashes_in_sample": 2,
+        "sample_filenames": [
+          "Z1.jpg",
+          "Z10.jpg",
+          "Z100.jpg",
+          "Y1.jpg",
+          "Y10.jpg",
+          "Y100.jpg",
+          "X1.jpg",
+          "X10.jpg",
+          "X100.jpg",
+          "W1.jpg"
+        ]
+      },
+      "video_sample": null,
+      "csv_summary": [],
+      "empty_dirs": [],
+      "mediapipe_compatibility": "Reusable for ASL via MediaPipe landmark extraction (not ISL; GPL 2 copyleft license)",
+      "quality_notes": [
+        "GPL 2 license imposes strong copyleft requirements on combined works.",
+        "Test set has only 28 flat images (1 per letter + nothing + space; missing del).",
+        "Train images are burst webcam frames from a single/small set of signers, causing high split leakage risk if randomly split.",
+        "2 duplicate hashes observed in 90-image sample."
+      ]
+    },
+    {
+      "dataset_name": "asl-az-hand-landmarks",
+      "title": "American Sign Language A-Z Dataset +Hand Landmarks",
+      "kaggle_handle": "srisahithis/american-sign-language-a-z-dataset-hand-landmarks",
+      "source_url": "https://www.kaggle.com/datasets/srisahithis/american-sign-language-a-z-dataset-hand-landmarks",
+      "creator": "SRI SAHITHI",
+      "license": "Apache 2.0",
+      "language": "ASL",
+      "total_files": 9677,
+      "size_mb": 219.48,
+      "num_classes": 27,
+      "class_labels_summary": "Uppercase A-Z plus 'space' (297-486 images per class)",
+      "image_count": 9677,
+      "video_count": 0,
+      "data_file_count": 0,
+      "annotation_format": "Directory-per-class RGB JPEG images (own_dataset/<label>/*.jpg)",
+      "landmark_format": "None stored as CSV/JSON despite '+Hand Landmarks' title; 300x300 RGB JPEGs (2/15 MediaPipe sample detection rate)",
+      "landmarks_per_hand": null,
+      "handedness_available": false,
+      "temporal_sequences": false,
+      "image_sample": {
+        "sampled_count": 81,
+        "dimensions": {
+          "300x300": 81
+        },
+        "modes": {
+          "RGB": 81
+        },
+        "corrupted_samples": [],
+        "duplicate_hashes_in_sample": 0,
+        "sample_filenames": [
+          "Image_1727706410.4944372.jpg",
+          "Image_1727706411.0103478.jpg",
+          "Image_1727706411.0424063.jpg",
+          "Image_1727592479.2028115.jpg",
+          "Image_1727592479.6846611.jpg",
+          "Image_1727592479.736963.jpg",
+          "Image_1727696541.0028636.jpg",
+          "Image_1727696541.5566957.jpg",
+          "Image_1727696541.581509.jpg",
+          "Image_1727696461.4544327.jpg"
+        ]
+      },
+      "video_sample": null,
+      "csv_summary": [],
+      "empty_dirs": [],
+      "mediapipe_compatibility": "Low direct compatibility (ASL only; low MediaPipe detection rate on sampled frames)",
+      "quality_notes": [
+        "Title states '+Hand Landmarks', but no CSV/JSON landmark files exist in download.",
+        "Low MediaPipe detection rate (2/15 in sample), likely due to framing or overlaid graphics.",
+        "Timestamp filenames (Image_1727706410.494.jpg) indicate sequential single/few-signer capture."
+      ]
+    },
+    {
+      "dataset_name": "asl-mediapipe-processed",
+      "title": "MediaPipe_Processed_ASL_Dataset",
+      "kaggle_handle": "vignonantoine/mediapipe-processed-asl-dataset",
+      "source_url": "https://www.kaggle.com/datasets/vignonantoine/mediapipe-processed-asl-dataset",
+      "creator": "Vignon Antoine",
+      "license": "CC BY-SA 4.0",
+      "language": "ASL",
+      "total_files": 105420,
+      "size_mb": 1186.59,
+      "num_classes": 36,
+      "class_labels_summary": "Digits 0-9 and lowercase letters a-z (62-5,524 images per class)",
+      "image_count": 105420,
+      "video_count": 0,
+      "data_file_count": 0,
+      "annotation_format": "Directory-per-class RGB PNG/JPEG images (processed_combine_asl_dataset/<label>/*)",
+      "landmark_format": "Rendered black-background images (~98% black pixels), NOT numeric CSV landmarks (0/15 MediaPipe re-detection)",
+      "landmarks_per_hand": null,
+      "handedness_available": false,
+      "temporal_sequences": false,
+      "image_sample": {
+        "sampled_count": 108,
+        "dimensions": {
+          "400x400": 107,
+          "300x300": 1
+        },
+        "modes": {
+          "RGB": 108
+        },
+        "corrupted_samples": [],
+        "duplicate_hashes_in_sample": 0,
+        "sample_filenames": [
+          "hand1_z_bot_seg_1_cropped.jpeg",
+          "hand1_z_bot_seg_1_cropped.png",
+          "hand1_z_bot_seg_2_cropped.jpeg",
+          "bfritzy1.png",
+          "bfritzy2.png",
+          "color_24_0002 (2).png",
+          "color_23_0002 (2).png",
+          "color_23_0002 (4).png",
+          "color_23_0002.png",
+          "color_22_0004 (2).png"
+        ]
+      },
+      "video_sample": null,
+      "csv_summary": [],
+      "empty_dirs": [],
+      "mediapipe_compatibility": "Incompatible with coordinate-based MediaPipe pipeline (0/15 MediaPipe detection on rendered skeletons; ASL only)",
+      "quality_notes": [
+        "Severe class imbalance (62 to 5,524 images per class).",
+        "Combines multiple external ASL sources (filenames show cropped/segmented hand variants), risking cross-source duplicates.",
+        "Images are rendered on black backgrounds (~98% black pixels), unsuitable for re-running MediaPipe HandLandmarker."
+      ]
+    },
+    {
+      "dataset_name": "asl-sign-language-mnist",
+      "title": "Sign Language MNIST",
+      "kaggle_handle": "datamunge/sign-language-mnist",
+      "source_url": "https://www.kaggle.com/datasets/datamunge/sign-language-mnist",
+      "creator": "tecperson",
+      "license": "CC0: Public Domain",
+      "language": "ASL",
+      "total_files": 7,
+      "size_mb": 201.09,
+      "num_classes": 24,
+      "class_labels_summary": "Integer labels 0-24 representing ASL A-Z excluding J (9) and Z (25) motion signs",
+      "image_count": 3,
+      "video_count": 0,
+      "data_file_count": 4,
+      "annotation_format": "CSV pixel tables (27,455 train + 7,172 test rows x 785 cols: label + pixel1..pixel784)",
+      "landmark_format": "None (28x28 flattened grayscale pixels, 0-255)",
+      "landmarks_per_hand": null,
+      "handedness_available": false,
+      "temporal_sequences": false,
+      "image_sample": {
+        "sampled_count": 3,
+        "dimensions": {
+          "876x489": 1,
+          "665x471": 1,
+          "500x333": 1
+        },
+        "modes": {
+          "RGBA": 3
+        },
+        "corrupted_samples": [],
+        "duplicate_hashes_in_sample": 0,
+        "sample_filenames": [
+          "american_sign_language.PNG",
+          "amer_sign2.png",
+          "amer_sign3.png"
+        ]
+      },
+      "video_sample": null,
+      "csv_summary": [
+        {
+          "file": "sign_mnist_test.csv",
+          "size_mb": 20.77,
+          "num_columns": 785,
+          "row_count": 7172,
+          "unique_labels_count": 24,
+          "malformed_row_count": 0,
+          "rows_with_missing_or_nan": 0,
+          "duplicate_rows": 0,
+          "numeric_range_sample": [
+            0.0,
+            255.0
+          ]
+        },
+        {
+          "file": "sign_mnist_train.csv",
+          "size_mb": 79.42,
+          "num_columns": 785,
+          "row_count": 27455,
+          "unique_labels_count": 24,
+          "malformed_row_count": 0,
+          "rows_with_missing_or_nan": 0,
+          "duplicate_rows": 0,
+          "numeric_range_sample": [
+            0.0,
+            255.0
+          ]
+        },
+        {
+          "file": "sign_mnist_train.csv",
+          "size_mb": 79.42,
+          "num_columns": 785,
+          "row_count": 27455,
+          "unique_labels_count": 24,
+          "malformed_row_count": 0,
+          "rows_with_missing_or_nan": 0,
+          "duplicate_rows": 0,
+          "numeric_range_sample": [
+            0.0,
+            255.0
+          ]
+        },
+        {
+          "file": "sign_mnist_test.csv",
+          "size_mb": 20.77,
+          "num_columns": 785,
+          "row_count": 7172,
+          "unique_labels_count": 24,
+          "malformed_row_count": 0,
+          "rows_with_missing_or_nan": 0,
+          "duplicate_rows": 0,
+          "numeric_range_sample": [
+            0.0,
+            255.0
+          ]
+        }
+      ],
+      "empty_dirs": [],
+      "mediapipe_compatibility": "Incompatible with MediaPipe 21-landmark pipeline (28x28 grayscale crops too low-res for HandLandmarker)",
+      "quality_notes": [
+        "Exact duplicate CSV files packaged inside archive (both root and sign_mnist_train/ & sign_mnist_test/ subfolders).",
+        "ASL (not ISL), excludes J and Z, and cannot yield reliable 21-point 3D MediaPipe landmarks.",
+        "0 missing values and 0 duplicate rows within train/test CSVs."
+      ]
+    },
+    {
+      "dataset_name": "indian-sign-language-isl",
+      "title": "Indian Sign Language (ISL)",
+      "kaggle_handle": "prathumarikeri/indian-sign-language-isl",
+      "source_url": "https://www.kaggle.com/datasets/prathumarikeri/indian-sign-language-isl",
+      "creator": "Prathum Arikeri",
+      "license": "CC BY-SA 4.0",
+      "language": "ISL",
+      "total_files": 42745,
+      "size_mb": 285.19,
+      "num_classes": 35,
+      "class_labels_summary": "Digits 1-9 and letters A-Z (excludes digit 0)",
+      "image_count": 42745,
+      "video_count": 0,
+      "data_file_count": 0,
+      "annotation_format": "Directory-per-class RGB JPEG images (Indian/<label>/*.jpg)",
+      "landmark_format": "None (raw RGB images; 15/15 MediaPipe sample detection rate, 5/15 two-hand)",
+      "landmarks_per_hand": null,
+      "handedness_available": false,
+      "temporal_sequences": false,
+      "image_sample": {
+        "sampled_count": 105,
+        "dimensions": {
+          "128x128": 97,
+          "640x480": 4,
+          "1920x1088": 2,
+          "1088x1920": 2
+        },
+        "modes": {
+          "RGB": 105
+        },
+        "corrupted_samples": [],
+        "duplicate_hashes_in_sample": 1,
+        "sample_filenames": [
+          "0.jpg",
+          "1.jpg",
+          "10.jpg",
+          "0.jpg",
+          "1.jpg",
+          "10.jpg",
+          "0.jpg",
+          "1.jpg",
+          "10.jpg",
+          "0.jpg"
+        ]
+      },
+      "video_sample": null,
+      "csv_summary": [],
+      "empty_dirs": [],
+      "mediapipe_compatibility": "Reusable after MediaPipe landmark extraction",
+      "quality_notes": [
+        "100% MD5 overlap observed in first 300 sampled images against isl-vaishnavi.",
+        "Mixed image resolutions (mostly 128x128 RGB, occasional 640x480 and 1920x1088).",
+        "Sequential burst filenames (0.jpg, 1.jpg, ...) indicate frame sequences from few signers; random split risks signer/burst leakage.",
+        "1 duplicate hash found in 105-image stratified sample; 0 corrupted images in sample."
+      ]
+    },
+    {
+      "dataset_name": "isl-alphabet-rushil",
+      "title": "Indian Sign Language Alphabet Dataset",
+      "kaggle_handle": "rushilverma07/indian-sign-language-alphabet-dataset",
+      "source_url": "https://www.kaggle.com/datasets/rushilverma07/indian-sign-language-alphabet-dataset",
+      "creator": "Rushil Verma",
+      "license": "Attribution-NoDerivatives 4.0 International (CC BY-ND 4.0)",
+      "language": "ISL",
+      "total_files": 32400,
+      "size_mb": 348.04,
+      "num_classes": 27,
+      "class_labels_summary": "Lowercase letters a-z plus erroneous '{' folder (ASCII 123, 1,200 images each)",
+      "image_count": 32400,
+      "video_count": 0,
+      "data_file_count": 0,
+      "annotation_format": "Directory-per-class grayscale JPEG images (dataset - Gesture Speech/<label>/*.jpg)",
+      "landmark_format": "None (grayscale 'L' JPEGs, varying 250x250 to 658x658)",
+      "landmarks_per_hand": null,
+      "handedness_available": false,
+      "temporal_sequences": false,
+      "image_sample": {
+        "sampled_count": 81,
+        "dimensions": {
+          "250x250": 45,
+          "384x384": 8,
+          "352x352": 4,
+          "544x544": 3,
+          "658x658": 3,
+          "576x576": 3,
+          "266x266": 3,
+          "252x252": 3,
+          "450x450": 3,
+          "496x496": 1
+        },
+        "modes": {
+          "L": 81
+        },
+        "corrupted_samples": [],
+        "duplicate_hashes_in_sample": 4,
+        "sample_filenames": [
+          "0my0.jpg",
+          "0my1.jpg",
+          "0my10.jpg",
+          "0.jpg",
+          "1.jpg",
+          "10.jpg",
+          "0.jpg",
+          "1.jpg",
+          "10.jpg",
+          "0.jpg"
+        ]
+      },
+      "video_sample": null,
+      "csv_summary": [],
+      "empty_dirs": [],
+      "mediapipe_compatibility": "Requires preprocessing + label cleanup; CC BY-ND 4.0 prohibits derivative works",
+      "quality_notes": [
+        "Contains corrupted/erroneous class folder named '{' (1,200 files, likely off-by-one ASCII after 'z').",
+        "CC BY-ND 4.0 (NoDerivatives) license restricts distributing derived datasets or adapted models.",
+        "4 duplicate hashes found in 81-image sample; grayscale mode ('L')."
+      ]
+    },
+    {
+      "dataset_name": "isl-hand-landmarks",
+      "title": "Indian Sign Language Hand Landmarks Dataset",
+      "kaggle_handle": "eraakash/indian-sign-language-hand-landmarks-dataset",
+      "source_url": "https://www.kaggle.com/datasets/eraakash/indian-sign-language-hand-landmarks-dataset",
+      "creator": "Aakash",
+      "license": "CC BY-SA 4.0",
+      "language": "ISL",
+      "total_files": 1,
+      "size_mb": 107.82,
+      "num_classes": 26,
+      "class_labels_summary": "Integer targets 0-25 corresponding to letters A-Z (one-hand classes: 2=C, 8=I, 11=L, 14=O, 20=U, 21=V; remaining 20 two-hand)",
+      "image_count": 0,
+      "video_count": 0,
+      "data_file_count": 1,
+      "annotation_format": "Single CSV (50,859 rows x 128 cols: target, uses_two_hands, left_hand_x/y/z_0..20, right_hand_x/y/z_0..20)",
+      "landmark_format": "MediaPipe 21-point 3D image-space coordinates ([~ -0.217, 1.0]); absent hand padded with -1.0 sentinel in right_hand_*",
+      "landmarks_per_hand": 21,
+      "handedness_available": "Partial (left/right column slots for 2-hand rows; 1-hand rows always placed in left_hand_* with right_hand_*=-1.0)",
+      "temporal_sequences": false,
+      "image_sample": null,
+      "video_sample": null,
+      "csv_summary": [
+        {
+          "file": "Indian Sign Language Gesture Landmarks.csv",
+          "size_mb": 107.82,
+          "num_columns": 128,
+          "row_count": 50859,
+          "unique_labels_count": 26,
+          "malformed_row_count": 0,
+          "rows_with_missing_or_nan": 0,
+          "duplicate_rows": 0,
+          "numeric_range_sample": [
+            -0.217,
+            1.0
+          ]
+        }
+      ],
+      "empty_dirs": [],
+      "mediapipe_compatibility": "Directly reusable with lightweight normalization & sentinel adapter",
+      "quality_notes": [
+        "0 malformed rows, 0 NaN/missing values, 0 exact duplicate rows across all 50,859 rows.",
+        "Requires replacing -1.0 sentinel padding with 0.0 + presence flags and applying wrist-relative + Euclidean span normalization.",
+        "Single-hand rows always occupy left_hand_* regardless of physical left/right hand; mirror augmentation recommended.",
+        "No signer ID column; frame-to-frame similarity requires grouped/clustered or careful validation splitting."
+      ]
+    },
+    {
+      "dataset_name": "isl-islrtc-referred",
+      "title": "Indian Sign Language (ISLRTC referred)",
+      "kaggle_handle": "atharvadumbre/indian-sign-language-islrtc-referred",
+      "source_url": "https://www.kaggle.com/datasets/atharvadumbre/indian-sign-language-islrtc-referred",
+      "creator": "Atharva Dumbre",
+      "license": "CC BY-NC-SA 4.0",
+      "language": "ISL",
+      "total_files": 36000,
+      "size_mb": 609.1,
+      "num_classes": 36,
+      "class_labels_summary": "Digits 0-9 and uppercase letters A-Z (1,000 images per class)",
+      "image_count": 36000,
+      "video_count": 0,
+      "data_file_count": 0,
+      "annotation_format": "Directory-per-class RGB JPEG images (original_images/<label>/*.jpg)",
+      "landmark_format": "None (uniform 250x250 RGB; 4/15 MediaPipe detection rate in sample due to cropping/contrast)",
+      "landmarks_per_hand": null,
+      "handedness_available": false,
+      "temporal_sequences": false,
+      "image_sample": {
+        "sampled_count": 108,
+        "dimensions": {
+          "250x250": 108
+        },
+        "modes": {
+          "RGB": 108
+        },
+        "corrupted_samples": [],
+        "duplicate_hashes_in_sample": 0,
+        "sample_filenames": [
+          "1.jpg",
+          "10.jpg",
+          "100.jpg",
+          "1.jpg",
+          "10.jpg",
+          "100.jpg",
+          "1.jpg",
+          "10.jpg",
+          "100.jpg",
+          "1.jpg"
+        ]
+      },
+      "video_sample": null,
+      "csv_summary": [],
+      "empty_dirs": [],
+      "mediapipe_compatibility": "Reusable after MediaPipe landmark extraction (filter undetected frames; NC license restriction)",
+      "quality_notes": [
+        "CC BY-NC-SA 4.0 restricts usage to non-commercial applications.",
+        "Lower MediaPipe hand detection rate (4/15 in stratified sample) \u2014 many frames fail detection unless padded/contrast-adjusted.",
+        "0 corrupted files and 0 duplicates in 108-image sample."
+      ]
+    },
+    {
+      "dataset_name": "isl-kshitij192",
+      "title": "Indian Sign Language Dataset",
+      "kaggle_handle": "kshitij192/isl-dataset",
+      "source_url": "https://www.kaggle.com/datasets/kshitij192/isl-dataset",
+      "creator": "Kshitij Kumar",
+      "license": "Data files \u00a9 Original Authors",
+      "language": "ISL",
+      "total_files": 24355,
+      "size_mb": 40.74,
+      "num_classes": 36,
+      "class_labels_summary": "Digits 0-9 and lowercase letters a-z across pre-split train/ and test/ folders",
+      "image_count": 24355,
+      "video_count": 0,
+      "data_file_count": 0,
+      "annotation_format": "Pre-split directory-per-class grayscale PNG images (isl_data_grey_split/train|test/<label>/*.png)",
+      "landmark_format": "None (single-channel grayscale 'L' PNGs, ~95x90 to 177x172)",
+      "landmarks_per_hand": null,
+      "handedness_available": false,
+      "temporal_sequences": false,
+      "image_sample": {
+        "sampled_count": 120,
+        "dimensions": {
+          "128x128": 57,
+          "149x144": 3,
+          "145x140": 3,
+          "137x132": 3,
+          "113x108": 2,
+          "163x158": 2,
+          "171x166": 2,
+          "177x172": 2,
+          "95x90": 2,
+          "143x138": 2
+        },
+        "modes": {
+          "L": 120
+        },
+        "corrupted_samples": [],
+        "duplicate_hashes_in_sample": 0,
+        "sample_filenames": [
+          "0.png",
+          "10.png",
+          "100.png",
+          "0.png",
+          "10.png",
+          "100.png",
+          "0.png",
+          "10.png",
+          "100.png",
+          "0.png"
+        ]
+      },
+      "video_sample": null,
+      "csv_summary": [],
+      "empty_dirs": [],
+      "mediapipe_compatibility": "Requires preprocessing (grayscale->RGB conversion) + MediaPipe extraction; lower detection quality on tight grayscale crops",
+      "quality_notes": [
+        "0 exact MD5 duplicates observed between 1,000 sampled train and 1,000 sampled test images.",
+        "Single-channel grayscale ('L') and tight varying crop dimensions (95x90 to 177x172) reduce MediaPipe reliability.",
+        "Copyright license ('Data files \u00a9 Original Authors') restricts redistribution."
+      ]
+    },
+    {
+      "dataset_name": "isl-letters-and-digits",
+      "title": "Indian Sign Language Translation Letters n Digits",
+      "kaggle_handle": "kartik2112/indian-sign-language-translation-letters-n-digits",
+      "source_url": "https://www.kaggle.com/datasets/kartik2112/indian-sign-language-translation-letters-n-digits",
+      "creator": "Kartik Shenoy",
+      "license": "Database: Open Database, Contents: \u00a9 Original Authors",
+      "language": "ISL",
+      "total_files": 10752,
+      "size_mb": 491.95,
+      "num_classes": 33,
+      "class_labels_summary": "Digits 0-9 and 23 lowercase letters (excludes h, j, v)",
+      "image_count": 10752,
+      "video_count": 0,
+      "data_file_count": 0,
+      "annotation_format": "Directory-per-class RGB PNG images (<label>/*.png)",
+      "landmark_format": "None (RGB PNGs ~113x108 to 189x184; 14/15 MediaPipe sample detection rate, 4/15 two-hand)",
+      "landmarks_per_hand": null,
+      "handedness_available": false,
+      "temporal_sequences": false,
+      "image_sample": {
+        "sampled_count": 99,
+        "dimensions": {
+          "145x140": 4,
+          "149x144": 4,
+          "183x178": 4,
+          "177x172": 4,
+          "175x170": 4,
+          "147x142": 3,
+          "143x138": 3,
+          "139x134": 3,
+          "113x108": 3,
+          "189x184": 3
+        },
+        "modes": {
+          "RGB": 99
+        },
+        "corrupted_samples": [],
+        "duplicate_hashes_in_sample": 0,
+        "sample_filenames": [
+          "1.png",
+          "10.png",
+          "100.png",
+          "1.png",
+          "10.png",
+          "100.png",
+          "1.png",
+          "10.png",
+          "100.png",
+          "1.png"
+        ]
+      },
+      "video_sample": null,
+      "csv_summary": [],
+      "empty_dirs": [],
+      "mediapipe_compatibility": "Reusable after MediaPipe landmark extraction (note: missing h, j, v)",
+      "quality_notes": [
+        "Missing letters h, j, and v (only 23 letters + 10 digits).",
+        "Varying crop dimensions per image; class imbalance (300 to 798 images per class).",
+        "Mixed license: ODbL-1.0 database / \u00a9 Original Authors contents."
+      ]
+    },
+    {
+      "dataset_name": "isl-soumyakushwaha",
+      "title": "Indian Sign Language Dataset",
+      "kaggle_handle": "soumyakushwaha/indian-sign-language-dataset",
+      "source_url": "https://www.kaggle.com/datasets/soumyakushwaha/indian-sign-language-dataset",
+      "creator": "SOUMYA KUSHWAHA",
+      "license": "CC0: Public Domain",
+      "language": "ISL",
+      "total_files": 702,
+      "size_mb": 2.8,
+      "num_classes": 23,
+      "class_labels_summary": "23 uppercase letters (A-G, I, K-X, Z; missing H, J, Y)",
+      "image_count": 702,
+      "video_count": 0,
+      "data_file_count": 0,
+      "annotation_format": "Directory-per-class RGB JPEG images (ISL_Dataset/<label>/*.jpg)",
+      "landmark_format": "None (128x128 RGB images)",
+      "landmarks_per_hand": null,
+      "handedness_available": false,
+      "temporal_sequences": false,
+      "image_sample": {
+        "sampled_count": 69,
+        "dimensions": {
+          "128x128": 69
+        },
+        "modes": {
+          "RGB": 69
+        },
+        "corrupted_samples": [],
+        "duplicate_hashes_in_sample": 0,
+        "sample_filenames": [
+          "Z (1).jpg",
+          "Z (10).jpg",
+          "Z (11).jpg",
+          "X (1).jpg",
+          "X (10).jpg",
+          "X (11).jpg",
+          "W (1).jpg",
+          "W (10).jpg",
+          "W (11).jpg",
+          "V (1).jpg"
+        ]
+      },
+      "video_sample": null,
+      "csv_summary": [],
+      "empty_dirs": [],
+      "mediapipe_compatibility": "Reusable after MediaPipe landmark extraction (partial alphabet only)",
+      "quality_notes": [
+        "Very small dataset (702 total images; 21-46 images per class).",
+        "Missing 3 alphabet letters (H, J, Y) and all digits.",
+        "0 corrupted images and 0 duplicates in 69-image sample."
+      ]
+    },
+    {
+      "dataset_name": "isl-vaishnavi",
+      "title": "Indian Sign Language Dataset",
+      "kaggle_handle": "vaishnaviasonawane/indian-sign-language-dataset",
+      "source_url": "https://www.kaggle.com/datasets/vaishnaviasonawane/indian-sign-language-dataset",
+      "creator": "Vaishnavi Sonawane",
+      "license": "Unknown",
+      "language": "ISL",
+      "total_files": 42000,
+      "size_mb": 268.88,
+      "num_classes": 35,
+      "class_labels_summary": "Digits 1-9 and uppercase letters A-Z (1,200 images per class; excludes 0)",
+      "image_count": 42000,
+      "video_count": 0,
+      "data_file_count": 0,
+      "annotation_format": "Directory-per-class RGB JPEG images (data/<label>/*.jpg)",
+      "landmark_format": "None (uniform 128x128 RGB images)",
+      "landmarks_per_hand": null,
+      "handedness_available": false,
+      "temporal_sequences": false,
+      "image_sample": {
+        "sampled_count": 105,
+        "dimensions": {
+          "128x128": 105
+        },
+        "modes": {
+          "RGB": 105
+        },
+        "corrupted_samples": [],
+        "duplicate_hashes_in_sample": 0,
+        "sample_filenames": [
+          "0.jpg",
+          "1.jpg",
+          "10.jpg",
+          "0.jpg",
+          "1.jpg",
+          "10.jpg",
+          "0.jpg",
+          "1.jpg",
+          "10.jpg",
+          "0.jpg"
+        ]
+      },
+      "video_sample": null,
+      "csv_summary": [],
+      "empty_dirs": [],
+      "mediapipe_compatibility": "Reusable after MediaPipe landmark extraction (overlaps heavily with indian-sign-language-isl)",
+      "quality_notes": [
+        "License is 'Unknown' on Kaggle.",
+        "100% MD5 overlap in first 300 sampled images with prathumarikeri/indian-sign-language-isl.",
+        "Sequential filenames (0.jpg..1199.jpg) suggest frame bursts from limited signers."
+      ]
+    },
+    {
+      "dataset_name": "isl-words-with-landmarks",
+      "title": "Indian Sign Language words with Landmarks",
+      "kaggle_handle": "kaushikyh/indian-sign-language-words-with-landmarks",
+      "source_url": "https://www.kaggle.com/datasets/kaushikyh/indian-sign-language-words-with-landmarks",
+      "creator": "Kaushik Y.H",
+      "license": "CC BY-SA 4.0",
+      "language": "ISL",
+      "total_files": 1166,
+      "size_mb": 48.79,
+      "num_classes": 76,
+      "class_labels_summary": "76 ISL word folders (afternoon, animal, bad, ..., yesterday, young); 3-22 clips per class",
+      "image_count": 0,
+      "video_count": 1166,
+      "data_file_count": 0,
+      "annotation_format": "Directory-per-word MOV video clips (ProcessedData_vivit/<word>/MVI_*.MOV)",
+      "landmark_format": "None stored as CSV/JSON/NPY despite dataset title; contains 1,166 224x224 10fps MOV clips (33 frames each)",
+      "landmarks_per_hand": null,
+      "handedness_available": false,
+      "temporal_sequences": true,
+      "image_sample": null,
+      "video_sample": {
+        "sampled_count": 20,
+        "videos": [
+          {
+            "file": "MVI_5155.MOV",
+            "width": 224,
+            "height": 224,
+            "fps": 10.0,
+            "frames": 33
+          },
+          {
+            "file": "MVI_5156.MOV",
+            "width": 224,
+            "height": 224,
+            "fps": 10.0,
+            "frames": 33
+          },
+          {
+            "file": "MVI_5157.MOV",
+            "width": 224,
+            "height": 224,
+            "fps": 10.0,
+            "frames": 33
+          },
+          {
+            "file": "MVI_5235.MOV",
+            "width": 224,
+            "height": 224,
+            "fps": 10.0,
+            "frames": 33
+          },
+          {
+            "file": "MVI_5236.MOV",
+            "width": 224,
+            "height": 224,
+            "fps": 10.0,
+            "frames": 33
+          },
+          {
+            "file": "MVI_5237.MOV",
+            "width": 224,
+            "height": 224,
+            "fps": 10.0,
+            "frames": 33
+          },
+          {
+            "file": "MVI_5313.MOV",
+            "width": 224,
+            "height": 224,
+            "fps": 10.0,
+            "frames": 33
+          },
+          {
+            "file": "MVI_5314.MOV",
+            "width": 224,
+            "height": 224,
+            "fps": 10.0,
+            "frames": 33
+          },
+          {
+            "file": "MVI_5315.MOV",
+            "width": 224,
+            "height": 224,
+            "fps": 10.0,
+            "frames": 33
+          },
+          {
+            "file": "MVI_9265.MOV",
+            "width": 224,
+            "height": 224,
+            "fps": 10.0,
+            "frames": 33
+          }
+        ]
+      },
+      "csv_summary": [],
+      "empty_dirs": [],
+      "mediapipe_compatibility": "Requires MediaPipe extraction over video frames; suited for future dynamic word pipeline",
+      "quality_notes": [
+        "Dataset title mentions landmarks, but actual downloaded files are 1,166 .mov video files.",
+        "Low resolution (224x224) and 10 fps may reduce MediaPipe landmark stability on fast motions.",
+        "Class imbalance (3 to 22 clips per word) and sequential MVI_* camera IDs indicate same-signer clips."
+      ]
+    }
+  ]
+}

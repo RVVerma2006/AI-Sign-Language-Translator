@@ -12,7 +12,7 @@ import numpy as np
 from app.config import get_settings
 from app.schemas.landmarks import HandLandmarksData, LandmarkFramePayload
 from app.schemas.recognition import GestureMode, RecognitionResult, RecognitionStatus
-from app.services.hand_detection import HAND_LANDMARK_COUNT
+from app.services.hand_detection import HAND_LANDMARK_COUNT, normalize_hand_group
 
 logger = logging.getLogger(__name__)
 
@@ -30,39 +30,46 @@ def _resolve_backend_path(configured_dir: str, filename: str) -> Path:
     return base_dir / filename
 
 
-def _flatten_hand_landmarks(hand: HandLandmarksData) -> np.ndarray:
-    """Flatten a single hand's 21 normalized 3D landmarks into a 63-float array."""
-    if len(hand.normalized_landmarks) != HAND_LANDMARK_COUNT:
+def _flatten_landmark_dicts(landmarks: Sequence[Dict[str, float]]) -> np.ndarray:
+    """Flatten 21 normalized {x, y, z} dicts into a 63-float float32 array."""
+    if len(landmarks) != HAND_LANDMARK_COUNT:
         raise ValueError(
-            f"Expected {HAND_LANDMARK_COUNT} normalized landmarks, got {len(hand.normalized_landmarks)}."
+            f"Expected {HAND_LANDMARK_COUNT} normalized landmarks, got {len(landmarks)}."
         )
 
     values: List[float] = []
-    for pt in hand.normalized_landmarks:
-        values.extend((pt.x, pt.y, pt.z))
+    for pt in landmarks:
+        values.extend((float(pt["x"]), float(pt["y"]), float(pt["z"])))
     return np.asarray(values, dtype=np.float32)
 
 
 def encode_static_features(hands: Sequence[HandLandmarksData]) -> np.ndarray:
-    """Encode 0, 1, or 2 normalized hands into a canonical 128-dim feature vector.
+    """Encode 0, 1, or 2 hands into a canonical 128-dim float32 feature vector.
 
-    Layout:
+    Normalizes raw MediaPipe landmarks via normalize_hand_group() so 1-hand and
+    2-hand frames share identical preprocessing between training and live inference:
     - indices [0:63]:   Left hand normalized (x, y, z) coordinates (zero-padded if absent)
     - indices [63:126]: Right hand normalized (x, y, z) coordinates (zero-padded if absent)
     - index 126:        Left-slot presence indicator (1.0 or 0.0)
     - index 127:        Right-slot presence indicator (1.0 or 0.0)
-
-    If handedness is 'Unknown' or two hands report the same label, falls back to the
-    first unoccupied slot so no hand data is dropped.
     """
     if len(hands) > 2:
         raise ValueError(f"At most 2 hands are supported, got {len(hands)}.")
 
     vector = np.zeros(STATIC_FEATURE_DIM, dtype=np.float32)
+    if not hands:
+        return vector
+
+    raw_hands = [
+        [{"x": pt.x, "y": pt.y, "z": pt.z} for pt in hand.landmarks]
+        for hand in hands
+    ]
+    normalized_group = normalize_hand_group(raw_hands)
+
     slot_occupied = [False, False]  # 0 = Left slot, 1 = Right slot
 
-    for hand in hands:
-        flattened = _flatten_hand_landmarks(hand)
+    for hand, norm_landmarks in zip(hands, normalized_group):
+        flattened = _flatten_landmark_dicts(norm_landmarks)
 
         if hand.handedness == "Left" and not slot_occupied[0]:
             slot = 0
@@ -105,6 +112,16 @@ def _load_labels_file(labels_path: Optional[Path]) -> List[str]:
     raise ValueError("Labels file must contain a JSON list or index-to-label object.")
 
 
+def _load_metadata_file(metadata_path: Optional[Path]) -> Dict[str, Any]:
+    """Load optional JSON model metadata file."""
+    if not metadata_path or not metadata_path.exists():
+        return {}
+    raw = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError("Model metadata file must contain a JSON object.")
+    return raw
+
+
 class BaseGestureRecognizer(ABC):
     """Abstract base interface for static and dynamic sign language recognizers."""
 
@@ -114,16 +131,20 @@ class BaseGestureRecognizer(ABC):
         self,
         model_path: Optional[Path | str] = None,
         labels_path: Optional[Path | str] = None,
-        confidence_threshold: float = 0.7,
+        metadata_path: Optional[Path | str] = None,
+        confidence_threshold: float = 0.85,
         model_loader: Optional[Callable[[Path], Any]] = None,
     ) -> None:
         self.model_path = Path(model_path) if model_path else None
         self.labels_path = Path(labels_path) if labels_path else None
+        self.metadata_path = Path(metadata_path) if metadata_path else None
         self.confidence_threshold = confidence_threshold
         self._model_loader = model_loader or _load_keras_model
 
         self.model: Any = None
         self.labels: List[str] = []
+        self.metadata: Dict[str, Any] = {}
+        self.model_version: Optional[str] = None
         self._load_error: Optional[str] = None
 
     @property
@@ -146,20 +167,49 @@ class BaseGestureRecognizer(ABC):
             return RecognitionStatus.MODEL_NOT_LOADED
         return RecognitionStatus.RECOGNITION_READY
 
+    def _validate_loaded_model(self, model: Any, labels: List[str], metadata: Dict[str, Any]) -> None:
+        """Validate loaded model input/output shapes against expected pipeline contract."""
+        input_shape = getattr(model, "input_shape", None)
+        if self.mode == GestureMode.STATIC and input_shape is not None:
+            if len(input_shape) != 2 or input_shape[-1] != STATIC_FEATURE_DIM:
+                raise ValueError(
+                    f"Expected static model input shape (None, {STATIC_FEATURE_DIM}), got {input_shape}."
+                )
+
+        output_shape = getattr(model, "output_shape", None)
+        if output_shape is not None and labels and output_shape[-1] != len(labels):
+            raise ValueError(
+                f"Model output classes ({output_shape[-1]}) do not match label count ({len(labels)})."
+            )
+
+        meta_shape = metadata.get("input_shape")
+        if self.mode == GestureMode.STATIC and meta_shape is not None and list(meta_shape) != [STATIC_FEATURE_DIM]:
+            raise ValueError(f"Metadata input_shape {meta_shape} does not match [{STATIC_FEATURE_DIM}].")
+
     def load_model(self) -> RecognitionStatus:
-        """Load the trained model and label map if installed on disk."""
+        """Load the trained model, labels, and metadata if installed on disk."""
         self._load_error = None
         if not self.model_installed or self.model_path is None:
             self.model = None
             return RecognitionStatus.MODEL_NOT_INSTALLED
 
         try:
-            self.model = self._model_loader(self.model_path)
-            self.labels = _load_labels_file(self.labels_path)
+            loaded_model = self._model_loader(self.model_path)
+            loaded_labels = _load_labels_file(self.labels_path)
+            loaded_meta = _load_metadata_file(self.metadata_path)
+            self._validate_loaded_model(loaded_model, loaded_labels, loaded_meta)
+
+            self.model = loaded_model
+            self.labels = loaded_labels
+            self.metadata = loaded_meta
+            self.model_version = loaded_meta.get("model_version")
             return RecognitionStatus.RECOGNITION_READY
         except Exception as exc:
             logger.exception("Failed to load %s gesture model: %s", self.mode.value, exc)
             self.model = None
+            self.labels = []
+            self.metadata = {}
+            self.model_version = None
             self._load_error = str(exc)
             return RecognitionStatus.RECOGNITION_UNAVAILABLE
 
@@ -167,6 +217,8 @@ class BaseGestureRecognizer(ABC):
         """Release model reference from memory."""
         self.model = None
         self.labels = []
+        self.metadata = {}
+        self.model_version = None
         self._load_error = None
 
     def get_status(self) -> Dict[str, Any]:
@@ -177,8 +229,10 @@ class BaseGestureRecognizer(ABC):
             "status": status.value,
             "model_installed": self.model_installed,
             "model_loaded": self.model_loaded,
+            "model_version": self.model_version,
             "model_path": str(self.model_path) if self.model_path else None,
             "label_count": len(self.labels),
+            "confidence_threshold": self.confidence_threshold,
             "error": self._load_error,
         }
 
@@ -194,6 +248,7 @@ class BaseGestureRecognizer(ABC):
             status=status,
             model_installed=self.model_installed,
             model_loaded=self.model_loaded,
+            model_version=self.model_version,
             predicted_sign=None,
             confidence=None,
             hand_count=payload.hand_count,
@@ -230,6 +285,7 @@ class StaticGestureRecognizer(BaseGestureRecognizer):
                 status=RecognitionStatus.RECOGNITION_READY,
                 model_installed=True,
                 model_loaded=True,
+                model_version=self.model_version,
                 predicted_sign=None,
                 confidence=None,
                 hand_count=0,
@@ -264,14 +320,15 @@ class StaticGestureRecognizer(BaseGestureRecognizer):
         if confidence < self.confidence_threshold:
             return RecognitionResult(
                 mode=self.mode,
-                status=RecognitionStatus.RECOGNITION_READY,
+                status=RecognitionStatus.UNCERTAIN,
                 model_installed=True,
                 model_loaded=True,
+                model_version=self.model_version,
                 predicted_sign=None,
                 confidence=round(confidence, 4),
                 hand_count=payload.hand_count,
                 handedness=[hand.handedness for hand in payload.hands],
-                message="Prediction below confidence threshold.",
+                message=f"Uncertain sign ({int(confidence * 100)}% < {int(self.confidence_threshold * 100)}% threshold).",
             )
 
         return RecognitionResult(
@@ -279,6 +336,7 @@ class StaticGestureRecognizer(BaseGestureRecognizer):
             status=RecognitionStatus.RECOGNITION_READY,
             model_installed=True,
             model_loaded=True,
+            model_version=self.model_version,
             predicted_sign=label,
             confidence=round(confidence, 4),
             hand_count=payload.hand_count,
@@ -402,6 +460,7 @@ class GestureRecognitionCoordinator:
         self.static = static_recognizer or StaticGestureRecognizer(
             model_path=_resolve_backend_path(settings.model_dir, settings.static_model_filename),
             labels_path=_resolve_backend_path(settings.model_dir, settings.static_labels_filename),
+            metadata_path=_resolve_backend_path(settings.model_dir, settings.static_metadata_filename),
             confidence_threshold=settings.recognition_confidence_threshold,
         )
         self.dynamic = dynamic_recognizer or DynamicGestureRecognizer(

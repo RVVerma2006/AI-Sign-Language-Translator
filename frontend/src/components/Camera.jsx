@@ -37,6 +37,7 @@ function buildHandSignature(extracted) {
 function Camera({ onLandmarksFrame, onDetectionChange }) {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
+  const mirrorCanvasRef = useRef(null);
   const streamRef = useRef(null);
   const landmarkerRef = useRef(null);
   const rafIdRef = useRef(null);
@@ -139,14 +140,36 @@ function Camera({ onLandmarksFrame, onDetectionChange }) {
       if (video.currentTime !== lastVideoTimeRef.current) {
         lastVideoTimeRef.current = video.currentTime;
         const nowMs = performance.now();
-        const result = landmarker.detectForVideo(video, nowMs);
+        const width = video.videoWidth;
+        const height = video.videoHeight;
+
+        if (!mirrorCanvasRef.current) {
+          mirrorCanvasRef.current = document.createElement("canvas");
+        }
+        const mirrorCanvas = mirrorCanvasRef.current;
+        if (mirrorCanvas.width !== width || mirrorCanvas.height !== height) {
+          mirrorCanvas.width = width;
+          mirrorCanvas.height = height;
+        }
+        const mirrorCtx = mirrorCanvas.getContext("2d");
+        let detectionInput = video;
+        if (mirrorCtx) {
+          // Pass selfie-mirrored frames into MediaPipe to match training data & MediaPipe handedness
+          mirrorCtx.save();
+          mirrorCtx.scale(-1, 1);
+          mirrorCtx.drawImage(video, -width, 0, width, height);
+          mirrorCtx.restore();
+          detectionInput = mirrorCanvas;
+        }
+
+        const result = landmarker.detectForVideo(detectionInput, nowMs);
         const extracted = extractHandLandmarks(result);
 
         drawHandLandmarks(
           canvasRef.current,
           extracted.hands,
-          video.videoWidth,
-          video.videoHeight
+          width,
+          height
         );
 
         updateDetectionUi(extracted);

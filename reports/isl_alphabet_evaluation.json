@@ -1,0 +1,294 @@
+{
+  "model_version": "1.0.0",
+  "training_seconds": 227.59,
+  "epochs_completed": 46,
+  "hardware": {
+    "os": "Windows-10-10.0.19045-SP0",
+    "cpu_count": 4,
+    "tf_version": "2.22.0",
+    "tf_cpus": 1,
+    "tf_gpus": 0,
+    "execution_device": "CPU",
+    "total_ram_gb": 7.9,
+    "free_ram_gb": 2.42,
+    "disk_free_gb": 79.51
+  },
+  "split_counts": {
+    "train": 71206,
+    "val": 7630,
+    "test": 7626
+  },
+  "metrics": {
+    "train_loss": 0.0042,
+    "train_accuracy": 0.9985,
+    "val_loss": 0.0065,
+    "val_accuracy": 0.9983,
+    "test_loss": 0.0071,
+    "test_accuracy": 0.9976,
+    "macro_precision": 0.9977,
+    "macro_recall": 0.9977,
+    "macro_f1": 0.9977,
+    "weighted_precision": 0.9977,
+    "weighted_recall": 0.9976,
+    "weighted_f1": 0.9976
+  },
+  "validation_threshold_sweep": [
+    {
+      "threshold": 0.7,
+      "validation_coverage": 0.9982,
+      "accepted_validation_accuracy": 0.9988
+    },
+    {
+      "threshold": 0.75,
+      "validation_coverage": 0.9972,
+      "accepted_validation_accuracy": 0.9989
+    },
+    {
+      "threshold": 0.8,
+      "validation_coverage": 0.9971,
+      "accepted_validation_accuracy": 0.9989
+    },
+    {
+      "threshold": 0.85,
+      "validation_coverage": 0.9958,
+      "accepted_validation_accuracy": 0.9992
+    },
+    {
+      "threshold": 0.9,
+      "validation_coverage": 0.9941,
+      "accepted_validation_accuracy": 0.9993
+    },
+    {
+      "threshold": 0.95,
+      "validation_coverage": 0.9906,
+      "accepted_validation_accuracy": 0.9996
+    }
+  ],
+  "selected_confidence_threshold": 0.85,
+  "top_confused_pairs": [
+    {
+      "true_label": "C",
+      "predicted_label": "U",
+      "count": 7
+    },
+    {
+      "true_label": "L",
+      "predicted_label": "I",
+      "count": 3
+    },
+    {
+      "true_label": "U",
+      "predicted_label": "C",
+      "count": 3
+    },
+    {
+      "true_label": "D",
+      "predicted_label": "Y",
+      "count": 1
+    },
+    {
+      "true_label": "J",
+      "predicted_label": "Z",
+      "count": 1
+    },
+    {
+      "true_label": "P",
+      "predicted_label": "D",
+      "count": 1
+    },
+    {
+      "true_label": "V",
+      "predicted_label": "I",
+      "count": 1
+    },
+    {
+      "true_label": "X",
+      "predicted_label": "T",
+      "count": 1
+    }
+  ],
+  "per_class": [
+    {
+      "label": "A",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "support": 300
+    },
+    {
+      "label": "B",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "support": 294
+    },
+    {
+      "label": "C",
+      "precision": 0.9898,
+      "recall": 0.9766,
+      "f1_score": 0.9832,
+      "support": 299
+    },
+    {
+      "label": "D",
+      "precision": 0.9966,
+      "recall": 0.9966,
+      "f1_score": 0.9966,
+      "support": 294
+    },
+    {
+      "label": "E",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "support": 299
+    },
+    {
+      "label": "F",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "support": 299
+    },
+    {
+      "label": "G",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "support": 281
+    },
+    {
+      "label": "H",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "support": 275
+    },
+    {
+      "label": "I",
+      "precision": 0.9868,
+      "recall": 1.0,
+      "f1_score": 0.9934,
+      "support": 299
+    },
+    {
+      "label": "J",
+      "precision": 1.0,
+      "recall": 0.9966,
+      "f1_score": 0.9983,
+      "support": 296
+    },
+    {
+      "label": "K",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "support": 300
+    },
+    {
+      "label": "L",
+      "precision": 1.0,
+      "recall": 0.99,
+      "f1_score": 0.995,
+      "support": 300
+    },
+    {
+      "label": "M",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "support": 286
+    },
+    {
+      "label": "N",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "support": 289
+    },
+    {
+      "label": "O",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "support": 293
+    },
+    {
+      "label": "P",
+      "precision": 1.0,
+      "recall": 0.9967,
+      "f1_score": 0.9983,
+      "support": 300
+    },
+    {
+      "label": "Q",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "support": 300
+    },
+    {
+      "label": "R",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "support": 286
+    },
+    {
+      "label": "S",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "support": 300
+    },
+    {
+      "label": "T",
+      "precision": 0.9967,
+      "recall": 1.0,
+      "f1_score": 0.9983,
+      "support": 300
+    },
+    {
+      "label": "U",
+      "precision": 0.9767,
+      "recall": 0.9899,
+      "f1_score": 0.9833,
+      "support": 297
+    },
+    {
+      "label": "V",
+      "precision": 1.0,
+      "recall": 0.9966,
+      "f1_score": 0.9983,
+      "support": 296
+    },
+    {
+      "label": "W",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "support": 286
+    },
+    {
+      "label": "X",
+      "precision": 1.0,
+      "recall": 0.9962,
+      "f1_score": 0.9981,
+      "support": 263
+    },
+    {
+      "label": "Y",
+      "precision": 0.9966,
+      "recall": 1.0,
+      "f1_score": 0.9983,
+      "support": 294
+    },
+    {
+      "label": "Z",
+      "precision": 0.9967,
+      "recall": 1.0,
+      "f1_score": 0.9983,
+      "support": 300
+    }
+  ]
+}

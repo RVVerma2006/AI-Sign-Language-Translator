@@ -4,6 +4,7 @@ function AudioControls({ text }) {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speechError, setSpeechError] = useState("");
   const isSupported = typeof window !== "undefined" && "speechSynthesis" in window;
+  const hasTranslatableText = Boolean(text && text.trim().length > 0);
 
   const handleSpeak = () => {
     setSpeechError("");
@@ -15,7 +16,7 @@ function AudioControls({ text }) {
 
     const trimmed = text?.trim();
     if (!trimmed) {
-      setSpeechError("No text available to speak.");
+      setSpeechError("No translated text available to speak.");
       return;
     }
 
@@ -55,12 +56,12 @@ function AudioControls({ text }) {
       <div className="card-header">
         <h2>Audio Controls</h2>
         <span className={`badge ${isSpeaking ? "badge-active" : "badge-idle"}`}>
-          {isSpeaking ? "Speaking" : "Ready"}
+          {isSpeaking ? "Speaking" : hasTranslatableText ? "Ready" : "Waiting"}
         </span>
       </div>
 
       <p className="audio-description">
-        Use the browser Web Speech API to read the current translation text aloud.
+        Read the accumulated translation text aloud using the browser Web Speech API.
       </p>
 
       {speechError && (
@@ -74,10 +75,10 @@ function AudioControls({ text }) {
           type="button"
           className={`btn ${isSpeaking ? "btn-danger" : "btn-primary"}`}
           onClick={isSpeaking ? handleStop : handleSpeak}
-          disabled={!isSpeaking && (!isSupported || !text?.trim())}
+          disabled={!isSpeaking && (!isSupported || !hasTranslatableText)}
           aria-pressed={isSpeaking}
         >
-          {isSpeaking ? "Stop Audio" : "Speak Translation"}
+          {isSpeaking ? "Stop Audio" : "Start Audio"}
         </button>
       </div>
     </section>

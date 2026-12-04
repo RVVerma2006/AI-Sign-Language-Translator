@@ -1,7 +1,7 @@
 /**
  * Reusable hand landmark extraction and normalization service.
- * Keeps raw landmarks for visualization while computing wrist-relative,
- * scale-normalized 3D coordinates for future ML inference.
+ * Keeps raw landmarks for visualization while computing shared wrist-relative,
+ * scale-normalized 3D coordinates that preserve two-hand relative geometry.
  */
 
 export const HAND_LANDMARK_COUNT = 21;
@@ -47,6 +47,50 @@ export function normalizeHandLandmarks(landmarks) {
 }
 
 /**
+ * Normalize 1 or 2 hands jointly so two-hand relative geometry is preserved.
+ * @param {Array<Array<{x: number, y: number, z: number}>>} handsLandmarks
+ * @returns {Array<Array<{x: number, y: number, z: number}>>}
+ */
+export function normalizeHandGroup(handsLandmarks) {
+  if (!handsLandmarks?.length) return [];
+  if (handsLandmarks.length === 1) {
+    return [normalizeHandLandmarks(handsLandmarks[0])];
+  }
+
+  const firstWrist = handsLandmarks[0][0];
+  const secondWrist = handsLandmarks[1][0];
+  const origin = {
+    x: (firstWrist.x + secondWrist.x) * 0.5,
+    y: (firstWrist.y + secondWrist.y) * 0.5,
+    z: (firstWrist.z + secondWrist.z) * 0.5,
+  };
+
+  let maxDistance = 0;
+  const centeredHands = handsLandmarks.map((hand) =>
+    hand.map((point) => {
+      const cx = point.x - origin.x;
+      const cy = point.y - origin.y;
+      const cz = point.z - origin.z;
+      const dist = Math.hypot(cx, cy, cz);
+      if (dist > maxDistance) {
+        maxDistance = dist;
+      }
+      return { x: cx, y: cy, z: cz };
+    })
+  );
+
+  const scale = maxDistance > 1e-6 ? maxDistance : 1;
+
+  return centeredHands.map((hand) =>
+    hand.map((point) => ({
+      x: roundCoord(point.x / scale),
+      y: roundCoord(point.y / scale),
+      z: roundCoord(point.z / scale),
+    }))
+  );
+}
+
+/**
  * Extract structured hand data from a MediaPipe HandLandmarker result.
  * @param {import("@mediapipe/tasks-vision").HandLandmarkerResult | null} result
  */
@@ -58,14 +102,17 @@ export function extractHandLandmarks(result) {
     return { handCount: 0, hands: [] };
   }
 
-  const hands = detectedHands.slice(0, 2).map((rawPoints, index) => {
-    const landmarks = rawPoints.map((pt) => ({
+  const rawHands = detectedHands.slice(0, 2).map((rawPoints) =>
+    rawPoints.map((pt) => ({
       x: roundCoord(pt.x),
       y: roundCoord(pt.y),
       z: roundCoord(pt.z ?? 0),
-    }));
+    }))
+  );
 
-    const normalizedLandmarks = normalizeHandLandmarks(landmarks);
+  const normalizedGroup = normalizeHandGroup(rawHands);
+
+  const hands = rawHands.map((landmarks, index) => {
     const classification = handednessList[index]?.[0];
     const handedness = classification?.categoryName || "Unknown";
     const score = Number((classification?.score ?? 0).toFixed(4));
@@ -75,7 +122,7 @@ export function extractHandLandmarks(result) {
       handedness,
       score,
       landmarks,
-      normalizedLandmarks,
+      normalizedLandmarks: normalizedGroup[index],
     };
   });
 

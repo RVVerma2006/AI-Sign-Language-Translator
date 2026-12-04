@@ -4,8 +4,6 @@ import TranslationPanel from "../components/TranslationPanel";
 import AudioControls from "../components/AudioControls";
 import { TranslationWebSocketService } from "../services/websocket";
 
-const DEFAULT_MOCK_TEXT = "Waiting for sign input...";
-
 const STATUS_LABELS = {
   connecting: "Connecting...",
   connected: "WebSocket Connected",
@@ -17,10 +15,14 @@ function Home() {
   const wsServiceRef = useRef(null);
   const [wsStatus, setWsStatus] = useState("connecting");
   const [wsError, setWsError] = useState("");
-  const [translationText, setTranslationText] = useState(DEFAULT_MOCK_TEXT);
+  const [accumulatedText, setAccumulatedText] = useState("");
   const [serverMessage, setServerMessage] = useState("");
   const [recognitionInfo, setRecognitionInfo] = useState({
     status: "Model not installed",
+    modelLoaded: false,
+    modelVersion: null,
+    currentLetter: null,
+    smoothedLetter: null,
     confidence: null,
     mode: "static",
   });
@@ -42,27 +44,46 @@ function Home() {
         }
       },
       onMessage: (data) => {
+        if (data?.type === "text_update") {
+          setAccumulatedText(data.accumulated_text || "");
+          if (data.smoothed_letter !== undefined) {
+            setRecognitionInfo((prev) => ({
+              ...prev,
+              smoothedLetter: data.smoothed_letter,
+            }));
+          }
+          return;
+        }
+
         if (data?.recognition) {
           const rec = data.recognition;
           setRecognitionInfo({
             status: rec.status || "Model not installed",
-            confidence: rec.predicted_sign ? rec.confidence ?? null : null,
+            modelLoaded: Boolean(rec.model_loaded),
+            modelVersion: rec.model_version || data.model_version || null,
+            currentLetter: rec.predicted_sign || null,
+            smoothedLetter: data.smoothed_letter || null,
+            confidence:
+              rec.confidence !== null && rec.confidence !== undefined
+                ? rec.confidence
+                : null,
             mode: rec.mode || "static",
           });
-          if (rec.status === "Recognition ready" && rec.predicted_sign) {
-            setTranslationText(rec.predicted_sign);
-          }
         } else if (data?.recognition_status) {
           setRecognitionInfo((prev) => ({
             ...prev,
             status: data.recognition_status,
+            modelLoaded: Boolean(data.model_loaded),
+            modelVersion: data.model_version || prev.modelVersion,
+            currentLetter: null,
             confidence: null,
           }));
         }
 
-        if (data?.text && !data?.recognition) {
-          setTranslationText(data.text);
+        if (typeof data?.accumulated_text === "string") {
+          setAccumulatedText(data.accumulated_text);
         }
+
         if (data?.message) {
           setServerMessage(data.message);
         }
@@ -83,11 +104,28 @@ function Home() {
 
   const handleDetectionChange = useCallback((summary) => {
     setDetectionState(summary);
+    if (summary?.handCount === 0) {
+      setRecognitionInfo((prev) => ({
+        ...prev,
+        currentLetter: null,
+        smoothedLetter: null,
+        confidence: null,
+      }));
+    }
   }, []);
 
-  const handleClearTranslation = () => {
-    setTranslationText(DEFAULT_MOCK_TEXT);
-    setRecognitionInfo((prev) => ({ ...prev, confidence: null }));
+  const sendTextControl = (action) => {
+    const sent = wsServiceRef.current?.sendJson({
+      type: "text_control",
+      action,
+    });
+    if (!sent) {
+      if (action === "clear") setAccumulatedText("");
+      if (action === "backspace") setAccumulatedText((prev) => prev.slice(0, -1));
+      if (action === "space") {
+        setAccumulatedText((prev) => (prev && !prev.endsWith(" ") ? `${prev} ` : prev));
+      }
+    }
   };
 
   const handleReconnect = () => {
@@ -108,7 +146,7 @@ function Home() {
         <div className="header-brand">
           <h1>AI Sign Language Translator</h1>
           <p className="header-subtitle">
-            Real-time MediaPipe hand landmark extraction, WebSocket pipeline, and speech synthesis
+            Real-time ISL A–Z recognition via MediaPipe landmarks, TensorFlow, and speech synthesis
           </p>
         </div>
 
@@ -141,15 +179,18 @@ function Home() {
 
         <div className="right-column">
           <TranslationPanel
-            translationText={translationText}
-            onClear={handleClearTranslation}
+            accumulatedText={accumulatedText}
+            onAddSpace={() => sendTextControl("space")}
+            onBackspace={() => sendTextControl("backspace")}
+            onClear={() => sendTextControl("clear")}
+            onConfirmRepeat={() => sendTextControl("confirm_repeat")}
             onTestWebSocket={handleTestWebSocket}
             isConnected={wsStatus === "connected"}
             serverMessage={serverMessage}
             detectionState={detectionState}
             recognitionInfo={recognitionInfo}
           />
-          <AudioControls text={translationText} />
+          <AudioControls text={accumulatedText} />
         </div>
       </main>
     </div>
