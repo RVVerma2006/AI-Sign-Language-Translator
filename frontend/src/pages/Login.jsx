@@ -1,12 +1,9 @@
 import { useEffect, useState } from "react";
 import AuthLayout from "../components/AuthLayout";
+import AuthField from "../components/AuthField";
 import PasswordField from "../components/PasswordField";
-import {
-  continueAsGuest,
-  DEMO_ACCOUNT,
-  isValidEmail,
-  loginUser,
-} from "../services/authService";
+import { MailIcon } from "../components/authIcons";
+import { isValidEmail, loginUser } from "../services/authService";
 
 function Login({
   onNavigate,
@@ -16,7 +13,6 @@ function Login({
 }) {
   const [email, setEmail] = useState(prefilledEmail);
   const [password, setPassword] = useState("");
-  const [rememberMe, setRememberMe] = useState(true);
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -46,7 +42,7 @@ function Login({
 
     setIsSubmitting(true);
     try {
-      const session = loginUser({ email, password, rememberMe });
+      const session = loginUser({ email, password, rememberMe: true });
       onLoginSuccess(session);
     } catch (error) {
       setFormError(error.message || "Unable to sign in.");
@@ -55,33 +51,18 @@ function Login({
     }
   };
 
-  const handleFillDemo = () => {
-    setEmail(DEMO_ACCOUNT.email);
-    setPassword(DEMO_ACCOUNT.password);
-    setFieldErrors({});
-    setFormError("");
-  };
-
-  const handleGuestAccess = () => {
-    const session = continueAsGuest();
-    onLoginSuccess(session);
-  };
-
   return (
     <AuthLayout
-      title="Welcome back"
-      subtitle="Sign in to access your real-time ISL translation workspace."
+      title="Welcome Back!"
+      subtitle="Sign in to continue your translation journey."
       footer={
-        <>
-          Don&apos;t have an account?{" "}
-          <button
-            type="button"
-            className="auth-link-btn"
-            onClick={() => onNavigate("/register")}
-          >
-            Create an account
-          </button>
-        </>
+        <button
+          type="button"
+          className="auth-home-return"
+          onClick={() => onNavigate("/")}
+        >
+          &larr; Back to Home Page
+        </button>
       }
     >
       {noticeMessage && (
@@ -97,29 +78,22 @@ function Login({
       )}
 
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
-        <div className="auth-field">
-          <label className="auth-label" htmlFor="login-email">
-            Email address
-          </label>
-          <input
-            id="login-email"
-            type="email"
-            className={`auth-input ${fieldErrors.email ? "auth-input-error" : ""}`}
-            placeholder="you@example.com"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              if (fieldErrors.email) {
-                setFieldErrors((prev) => ({ ...prev, email: "" }));
-              }
-            }}
-            aria-invalid={Boolean(fieldErrors.email)}
-          />
-          {fieldErrors.email && (
-            <span className="auth-field-error">{fieldErrors.email}</span>
-          )}
-        </div>
+        <AuthField
+          id="login-email"
+          label="Email"
+          type="email"
+          placeholder="Enter your email address"
+          autoComplete="email"
+          icon={<MailIcon />}
+          value={email}
+          error={fieldErrors.email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            if (fieldErrors.email) {
+              setFieldErrors((prev) => ({ ...prev, email: "" }));
+            }
+          }}
+        />
 
         <PasswordField
           id="login-password"
@@ -134,27 +108,27 @@ function Login({
           placeholder="Enter your password"
           autoComplete="current-password"
           error={fieldErrors.password}
-          rightLabelAction={
+        />
+
+        <div className="auth-links-row">
+          <span>
+            New here?{" "}
             <button
               type="button"
               className="auth-link-btn"
-              onClick={() => onNavigate("/forgot-password", { email })}
+              onClick={() => onNavigate("/register")}
             >
-              Forgot password?
+              Create Account
             </button>
-          }
-        />
+          </span>
 
-        <div className="auth-row-between">
-          <label className="auth-checkbox-label">
-            <input
-              type="checkbox"
-              className="auth-checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-            />
-            Remember me on this device
-          </label>
+          <button
+            type="button"
+            className="auth-link-btn"
+            onClick={() => onNavigate("/forgot-password", { email })}
+          >
+            Forgot Password?
+          </button>
         </div>
 
         <button
@@ -162,33 +136,7 @@ function Login({
           className="auth-submit-btn"
           disabled={isSubmitting}
         >
-          {isSubmitting ? "Signing in..." : "Sign In"}
-        </button>
-
-        <div className="auth-demo-box">
-          <div className="auth-demo-creds">
-            <span>Demo credentials (no database):</span>
-            <code>
-              {DEMO_ACCOUNT.email} / {DEMO_ACCOUNT.password}
-            </code>
-          </div>
-          <button
-            type="button"
-            className="btn btn-small"
-            onClick={handleFillDemo}
-          >
-            Fill Demo
-          </button>
-        </div>
-
-        <div className="auth-divider">or</div>
-
-        <button
-          type="button"
-          className="auth-secondary-btn"
-          onClick={handleGuestAccess}
-        >
-          Continue as Guest
+          {isSubmitting ? "Logging in..." : "Login"}
         </button>
       </form>
     </AuthLayout>

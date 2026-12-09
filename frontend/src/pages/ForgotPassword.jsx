@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import AuthLayout from "../components/AuthLayout";
+import AuthField from "../components/AuthField";
 import PasswordField from "../components/PasswordField";
+import { MailIcon } from "../components/authIcons";
 import {
   evaluatePasswordStrength,
   isValidEmail,
@@ -45,7 +47,7 @@ function ForgotPassword({
       setFieldErrors({});
       setStep("verify");
     } catch (error) {
-      setFormError(error.message || "Unable to send reset code.");
+      setFormError(error.message || "Unable to send recovery email.");
     } finally {
       setIsSubmitting(false);
     }
@@ -90,42 +92,39 @@ function ForgotPassword({
       const result = requestPasswordReset(email);
       setDemoCode(result.demoCode);
     } catch (error) {
-      setFormError(error.message || "Unable to resend code.");
+      setFormError(error.message || "Unable to resend recovery code.");
     }
   };
 
-  const stepMeta = {
-    request: {
-      stepLabel: "Password Recovery · Step 1 of 2",
-      title: "Forgot your password?",
-      subtitle: "Enter your email address and we will generate a verification code.",
-    },
-    verify: {
-      stepLabel: "Password Recovery · Step 2 of 2",
-      title: "Reset your password",
-      subtitle: `Enter the 6-digit code generated for ${email} and choose a new password.`,
-    },
-    done: {
-      stepLabel: "Password Updated",
-      title: "Password reset complete",
-      subtitle: "Your local demo credentials have been updated.",
-    },
-  }[step];
+  const subtitleByStep = {
+    request: "Enter your registered email to receive a password recovery link.",
+    verify: `Enter the 6-digit code generated for ${email} and choose a new password.`,
+    done: "Your password has been updated. You can now sign in with your new password.",
+  };
 
   return (
     <AuthLayout
-      stepLabel={stepMeta.stepLabel}
-      title={stepMeta.title}
-      subtitle={stepMeta.subtitle}
+      title={step === "done" ? "Password Updated" : "Forgot Password"}
+      subtitle={subtitleByStep[step]}
       footer={
         <>
-          Remembered your password?{" "}
+          <span>
+            Don&apos;t have an account?{" "}
+            <button
+              type="button"
+              className="auth-link-btn"
+              onClick={() => onNavigate("/register")}
+            >
+              Create Account
+            </button>
+          </span>
+
           <button
             type="button"
-            className="auth-link-btn"
+            className="auth-back-link"
             onClick={() => onNavigate("/login", { email })}
           >
-            Back to Sign In
+            &larr; Back to Login
           </button>
         </>
       }
@@ -138,36 +137,29 @@ function ForgotPassword({
 
       {step === "request" && (
         <form className="auth-form" onSubmit={handleRequestSubmit} noValidate>
-          <div className="auth-field">
-            <label className="auth-label" htmlFor="forgot-email">
-              Email address
-            </label>
-            <input
-              id="forgot-email"
-              type="email"
-              className={`auth-input ${fieldErrors.email ? "auth-input-error" : ""}`}
-              placeholder="you@example.com"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (fieldErrors.email) {
-                  setFieldErrors((prev) => ({ ...prev, email: "" }));
-                }
-              }}
-              aria-invalid={Boolean(fieldErrors.email)}
-            />
-            {fieldErrors.email && (
-              <span className="auth-field-error">{fieldErrors.email}</span>
-            )}
-          </div>
+          <AuthField
+            id="forgot-email"
+            label="Registered Email Address"
+            type="email"
+            placeholder="Enter your registered email"
+            autoComplete="email"
+            icon={<MailIcon />}
+            value={email}
+            error={fieldErrors.email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (fieldErrors.email) {
+                setFieldErrors((prev) => ({ ...prev, email: "" }));
+              }
+            }}
+          />
 
           <button
             type="submit"
             className="auth-submit-btn"
             disabled={isSubmitting}
           >
-            {isSubmitting ? "Generating code..." : "Send Verification Code"}
+            {isSubmitting ? "Sending..." : "Send Recovery Email"}
           </button>
         </form>
       )}
@@ -175,22 +167,22 @@ function ForgotPassword({
       {step === "verify" && (
         <>
           <div className="auth-banner auth-banner-info" role="status">
-            Demo mode (no email server): Your verification code is{" "}
+            Frontend demo recovery code:{" "}
             <span className="auth-code-highlight">{demoCode}</span>
           </div>
 
           <form className="auth-form" onSubmit={handleResetSubmit} noValidate>
             <div className="auth-field">
-              <div className="auth-label-row">
+              <div className="auth-links-row" style={{ marginTop: 0 }}>
                 <label className="auth-label" htmlFor="reset-code">
-                  Verification code
+                  Verification Code
                 </label>
                 <button
                   type="button"
                   className="auth-link-btn"
                   onClick={handleResendCode}
                 >
-                  Generate new code
+                  Resend code
                 </button>
               </div>
               <input
@@ -198,7 +190,9 @@ function ForgotPassword({
                 type="text"
                 inputMode="numeric"
                 maxLength={6}
-                className={`auth-input ${fieldErrors.code ? "auth-input-error" : ""}`}
+                className={`auth-input auth-input-no-icon ${
+                  fieldErrors.code ? "auth-input-error" : ""
+                }`}
                 placeholder="Enter 6-digit code"
                 value={code}
                 onChange={(e) => {
@@ -216,7 +210,7 @@ function ForgotPassword({
 
             <PasswordField
               id="reset-new-password"
-              label="New password"
+              label="New Password"
               value={newPassword}
               onChange={(e) => {
                 setNewPassword(e.target.value);
@@ -232,7 +226,7 @@ function ForgotPassword({
 
             <PasswordField
               id="reset-confirm-password"
-              label="Confirm new password"
+              label="Confirm New Password"
               value={confirmPassword}
               onChange={(e) => {
                 setConfirmPassword(e.target.value);
@@ -251,7 +245,7 @@ function ForgotPassword({
                 className="auth-submit-btn"
                 disabled={isSubmitting}
               >
-                {isSubmitting ? "Updating password..." : "Reset Password"}
+                {isSubmitting ? "Updating..." : "Reset Password"}
               </button>
               <button
                 type="button"
@@ -272,8 +266,7 @@ function ForgotPassword({
       {step === "done" && (
         <div className="auth-actions-stack">
           <div className="auth-banner auth-banner-success" role="status">
-            Password updated for <strong>{email}</strong>. You can now sign in with your new
-            password.
+            Password updated for <strong>{email}</strong>.
           </div>
           <button
             type="button"
@@ -281,11 +274,11 @@ function ForgotPassword({
             onClick={() =>
               onResetSuccess({
                 email,
-                message: "Password reset successful. Sign in with your new password.",
+                message: "Password reset successful. Please login with your new password.",
               })
             }
           >
-            Continue to Sign In
+            Go to Login
           </button>
         </div>
       )}

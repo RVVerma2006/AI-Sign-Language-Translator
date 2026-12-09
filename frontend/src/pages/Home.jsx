@@ -11,7 +11,7 @@ const STATUS_LABELS = {
   error: "Connection Error",
 };
 
-function Home({ user, onLogout }) {
+function Home({ user, onNavigate, onLogout }) {
   const wsServiceRef = useRef(null);
   const [wsStatus, setWsStatus] = useState("connecting");
   const [wsError, setWsError] = useState("");
@@ -160,10 +160,10 @@ function Home({ user, onLogout }) {
               Reconnect
             </button>
           )}
-          {user && (
+          {user ? (
             <div className="user-session-pill">
               <span className="user-session-name" title={user.email}>
-                {user.isGuest ? "Guest Mode" : user.name}
+                {user.name}
               </span>
               {onLogout && (
                 <button
@@ -171,10 +171,18 @@ function Home({ user, onLogout }) {
                   className="btn btn-small btn-outline"
                   onClick={onLogout}
                 >
-                  {user.isGuest ? "Sign In" : "Sign Out"}
+                  Logout
                 </button>
               )}
             </div>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-small btn-primary"
+              onClick={() => onNavigate?.("/login")}
+            >
+              Sign In
+            </button>
           )}
         </div>
       </header>

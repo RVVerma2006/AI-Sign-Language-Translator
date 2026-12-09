@@ -1,6 +1,6 @@
 /**
- * Client-side authentication service (local demo mode, no database required).
- * Persists registered demo accounts and active session in browser storage.
+ * Client-side authentication service (frontend-only demo mode, no database required).
+ * Persists registered accounts and active session in browser storage.
  */
 
 const USERS_STORAGE_KEY = "isl_translator_users_v1";
@@ -11,6 +11,7 @@ export const DEMO_ACCOUNT = {
   id: "demo-user",
   name: "Demo Signer",
   email: "demo@signtranslate.ai",
+  phone: "+91 98765 43210",
   password: "Password123",
 };
 
@@ -87,6 +88,14 @@ export function isValidEmail(email) {
   return EMAIL_REGEX.test(normalizeEmail(email));
 }
 
+export function isValidPhone(phone) {
+  const raw = String(phone || "").trim();
+  if (!raw) return false;
+  if (!/^[\d\s\-+()]+$/.test(raw)) return false;
+  const digits = raw.replace(/\D/g, "");
+  return digits.length >= 7 && digits.length <= 15;
+}
+
 export function evaluatePasswordStrength(password) {
   const value = String(password || "");
   const checks = {
@@ -143,7 +152,7 @@ function persistSession(user, rememberMe = true) {
       id: user.id,
       name: user.name,
       email: user.email,
-      isGuest: Boolean(user.isGuest),
+      phone: user.phone || "",
     },
     signedInAt: new Date().toISOString(),
   };
@@ -169,33 +178,25 @@ export function loginUser({ email, password, rememberMe = true }) {
   const matched = users.find((u) => normalizeEmail(u.email) === normalized);
 
   if (!matched || matched.password !== password) {
-    throw new Error("Invalid email or password. Try the demo account or create a new one.");
+    throw new Error("Invalid email or password. Please check your credentials or create an account.");
   }
 
   return persistSession(matched, rememberMe);
 }
 
-export function continueAsGuest() {
-  return persistSession(
-    {
-      id: "guest-session",
-      name: "Guest User",
-      email: "guest@local.session",
-      isGuest: true,
-    },
-    false
-  );
-}
-
-export function registerUser({ name, email, password }) {
+export function registerUser({ name, email, phone, password }) {
   const trimmedName = String(name || "").trim();
   const normalized = normalizeEmail(email);
+  const trimmedPhone = String(phone || "").trim();
 
   if (trimmedName.length < 2) {
     throw new Error("Please enter your full name (at least 2 characters).");
   }
   if (!isValidEmail(normalized)) {
     throw new Error("Please enter a valid email address.");
+  }
+  if (!isValidPhone(trimmedPhone)) {
+    throw new Error("Please enter a valid phone number (7–15 digits).");
   }
 
   const strength = evaluatePasswordStrength(password);
@@ -208,13 +209,14 @@ export function registerUser({ name, email, password }) {
   const users = loadUsers();
   const exists = users.some((u) => normalizeEmail(u.email) === normalized);
   if (exists) {
-    throw new Error("An account with this email already exists. Please sign in instead.");
+    throw new Error("An account with this email already exists. Please login instead.");
   }
 
   const newUser = {
     id: `user-${Date.now()}`,
     name: trimmedName,
     email: normalized,
+    phone: trimmedPhone,
     password,
   };
 
@@ -224,6 +226,7 @@ export function registerUser({ name, email, password }) {
     id: newUser.id,
     name: newUser.name,
     email: newUser.email,
+    phone: newUser.phone,
   };
 }
 
@@ -258,10 +261,10 @@ export function resetPassword({ email, code, newPassword }) {
   const codes = loadResetCodes();
   const entry = codes[normalized];
   if (!entry || entry.code !== trimmedCode) {
-    throw new Error("Invalid verification code. Check the demo code shown above.");
+    throw new Error("Invalid verification code. Please check the recovery code shown above.");
   }
   if (Date.now() > entry.expiresAt) {
-    throw new Error("Verification code expired. Please request a new code.");
+    throw new Error("Verification code expired. Please request a new recovery email.");
   }
 
   const strength = evaluatePasswordStrength(newPassword);
@@ -279,11 +282,11 @@ export function resetPassword({ email, code, newPassword }) {
       password: newPassword,
     };
   } else {
-    // Allow standalone forgot-password testing without prior registration
     users.push({
       id: `user-${Date.now()}`,
       name: normalized.split("@")[0],
       email: normalized,
+      phone: "",
       password: newPassword,
     });
   }
