@@ -46,6 +46,9 @@ pnpm-debug.log*
 *.task
 backend/models/*
 !backend/models/.gitkeep
+!backend/models/isl_alphabet_model.keras
+!backend/models/class_labels.json
+!backend/models/model_metadata.json
 frontend/public/models/*
 !frontend/public/models/.gitkeep
 frontend/public/wasm/

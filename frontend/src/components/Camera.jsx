@@ -212,20 +212,36 @@ function Camera({ onLandmarksFrame, onDetectionChange }) {
     setCameraStatus("starting");
 
     try {
-      const [stream] = await Promise.all([
+      const [mediaResult, landmarkerResult] = await Promise.allSettled([
         navigator.mediaDevices.getUserMedia({
           video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
           audio: false,
         }),
-        ensureLandmarker().catch((err) => {
-          setModelError(
-            "Hand landmarker model failed to load. Check /models/hand_landmarker.task."
-          );
-          setExtractionStatus("error");
-          throw err;
-        }),
+        ensureLandmarker(),
       ]);
 
+      if (landmarkerResult.status === "rejected") {
+        if (mediaResult.status === "fulfilled") {
+          mediaResult.value.getTracks().forEach((track) => track.stop());
+        }
+        setModelError(
+          "Hand landmarker model failed to load. Please check your connection and try again."
+        );
+        setExtractionStatus("error");
+      }
+
+      if (mediaResult.status === "rejected") {
+        setCameraError(formatCameraError(mediaResult.reason));
+        setCameraStatus("error");
+        return;
+      }
+
+      if (landmarkerResult.status === "rejected") {
+        setCameraStatus("off");
+        return;
+      }
+
+      const stream = mediaResult.value;
       const video = videoRef.current;
       if (!video) {
         stream.getTracks().forEach((track) => track.stop());

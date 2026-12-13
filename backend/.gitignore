@@ -14,9 +14,13 @@ __pycache__/
 # Model Checkpoints & Weights
 models/*
 !models/.gitkeep
+!models/isl_alphabet_model.keras
+!models/class_labels.json
+!models/model_metadata.json
 *.h5
 *.hdf5
 *.keras
+!models/isl_alphabet_model.keras
 *.pb
 *.tflite
 *.onnx
