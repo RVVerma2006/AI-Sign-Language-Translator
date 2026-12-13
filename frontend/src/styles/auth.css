@@ -265,6 +265,26 @@
   box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.22);
 }
 
+.auth-input:-webkit-autofill,
+.auth-input:-webkit-autofill:hover,
+.auth-input:-webkit-autofill:focus,
+.auth-input:-webkit-autofill:active {
+  -webkit-text-fill-color: #f8fafc;
+  caret-color: #f8fafc;
+  -webkit-box-shadow: 0 0 0 1000px #080d1a inset;
+  box-shadow: 0 0 0 1000px #080d1a inset;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+.auth-input:-webkit-autofill:focus {
+  -webkit-box-shadow:
+    0 0 0 1000px #091020 inset,
+    0 0 0 3px rgba(59, 130, 246, 0.22);
+  box-shadow:
+    0 0 0 1000px #091020 inset,
+    0 0 0 3px rgba(59, 130, 246, 0.22);
+}
+
 .auth-toggle-btn {
   position: absolute;
   right: 0.55rem;
