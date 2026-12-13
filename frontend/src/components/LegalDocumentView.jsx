@@ -24,9 +24,14 @@ function LegalDocumentView({
       }
     >
       <div className="legal-scroll-body" tabIndex={0}>
-        {sections.map((section) => (
+        {sections.map((section, index) => (
           <section key={section.heading} className="legal-section">
-            <h2>{section.heading}</h2>
+            <div className="legal-section-header">
+              <span className="legal-section-num" aria-hidden="true">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <h2>{section.heading}</h2>
+            </div>
             {section.paragraphs?.map((text, idx) => (
               <p key={idx}>{text}</p>
             ))}
@@ -55,7 +60,7 @@ function LegalDocumentView({
           className="auth-submit-btn"
           onClick={onSwitch}
         >
-          {switchLabel}
+          {switchLabel} &rarr;
         </button>
       </div>
     </AuthLayout>

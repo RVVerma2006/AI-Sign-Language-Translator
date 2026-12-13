@@ -8,7 +8,7 @@ function PasswordField({
   onChange,
   placeholder = "Enter your password",
   autoComplete = "current-password",
-  error = "",
+  hasError = false,
   showStrength = false,
 }) {
   const [visible, setVisible] = useState(false);
@@ -41,13 +41,13 @@ function PasswordField({
           id={id}
           type={visible ? "text" : "password"}
           className={`auth-input auth-input-with-toggle ${
-            error ? "auth-input-error" : ""
+            hasError ? "auth-input-error" : ""
           }`}
           value={value}
           onChange={onChange}
           placeholder={placeholder}
           autoComplete={autoComplete}
-          aria-invalid={Boolean(error)}
+          aria-invalid={hasError}
         />
 
         <button
@@ -107,8 +107,6 @@ function PasswordField({
           </div>
         </div>
       )}
-
-      {error && <span className="auth-field-error">{error}</span>}
     </div>
   );
 }

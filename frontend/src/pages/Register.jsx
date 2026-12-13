@@ -17,9 +17,9 @@ function Register({
   onOpenTerms,
   onOpenPrivacy,
   onRegisterSuccess,
+  onShowToast,
 }) {
   const [fieldErrors, setFieldErrors] = useState({});
-  const [formError, setFormError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const updateField = (key, value) => {
@@ -31,52 +31,76 @@ function Register({
 
   const validate = () => {
     const errors = {};
-    if (draft.name.trim().length < 2) {
-      errors.name = "Full name must be at least 2 characters.";
+    if (!draft.name.trim()) {
+      errors.name = "Please enter your full name.";
+    } else if (draft.name.trim().length < 2) {
+      errors.name = "Full name must be at least 2 characters long.";
     }
-    if (!isValidEmail(draft.email)) {
-      errors.email = "Enter a valid email address.";
+    if (!draft.email.trim()) {
+      errors.email = "Please enter your email address.";
+    } else if (!isValidEmail(draft.email)) {
+      errors.email = "Please enter a valid email address (for example, name@example.com).";
     }
-    if (!isValidPhone(draft.phone)) {
-      errors.phone = "Enter a valid phone number (7–15 digits).";
+    if (!draft.phone.trim()) {
+      errors.phone = "Please enter your phone number.";
+    } else if (!isValidPhone(draft.phone)) {
+      errors.phone = "Please enter a valid phone number containing 7 to 15 digits.";
     }
     const strength = evaluatePasswordStrength(draft.password);
-    if (!strength.isAcceptable) {
+    if (!draft.password) {
+      errors.password = "Please create a password.";
+    } else if (!strength.isAcceptable) {
       errors.password =
-        "Use 8+ characters with lowercase letters and an uppercase letter or number.";
+        "Password must be at least 8 characters long and include lowercase letters along with an uppercase letter or number.";
     }
     if (!draft.confirmPassword) {
       errors.confirmPassword = "Please confirm your password.";
     } else if (draft.password !== draft.confirmPassword) {
-      errors.confirmPassword = "Passwords do not match.";
+      errors.confirmPassword =
+        "Passwords do not match. Please re-enter the same password in both fields.";
     }
     if (!draft.agreedToTerms) {
       errors.agreedToTerms =
-        "You must agree to the Terms & Conditions and Privacy Policy.";
+        "Please agree to the Terms & Conditions and Privacy Policy to create your account.";
     }
     setFieldErrors(errors);
-    return Object.keys(errors).length === 0;
+
+    const firstError =
+      errors.name ||
+      errors.email ||
+      errors.phone ||
+      errors.password ||
+      errors.confirmPassword ||
+      errors.agreedToTerms;
+    if (firstError) {
+      onShowToast?.({ type: "error", message: firstError });
+      return false;
+    }
+    return true;
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    setFormError("");
     if (!validate()) return;
 
     setIsSubmitting(true);
     try {
-      const created = registerUser({
+      const created = await registerUser({
         name: draft.name,
         email: draft.email,
         phone: draft.phone,
         password: draft.password,
+        agreedToTerms: draft.agreedToTerms,
       });
       onRegisterSuccess({
-        email: created.email,
-        message: `Account created for ${created.name}. You can login now.`,
+        email: created.user.email,
+        message: created.message || `Account created for ${created.user.name}. You can login now.`,
       });
     } catch (error) {
-      setFormError(error.message || "Unable to create account.");
+      onShowToast?.({
+        type: "error",
+        message: error.message || "Unable to create account.",
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -99,12 +123,6 @@ function Register({
         </span>
       }
     >
-      {formError && (
-        <div className="auth-banner auth-banner-error" role="alert">
-          {formError}
-        </div>
-      )}
-
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         <AuthField
           id="register-name"
@@ -114,7 +132,7 @@ function Register({
           autoComplete="name"
           icon={<UserIcon />}
           value={draft.name}
-          error={fieldErrors.name}
+          hasError={Boolean(fieldErrors.name)}
           onChange={(e) => updateField("name", e.target.value)}
         />
 
@@ -126,7 +144,7 @@ function Register({
           autoComplete="email"
           icon={<MailIcon />}
           value={draft.email}
-          error={fieldErrors.email}
+          hasError={Boolean(fieldErrors.email)}
           onChange={(e) => updateField("email", e.target.value)}
         />
 
@@ -139,7 +157,7 @@ function Register({
           autoComplete="tel"
           icon={<PhoneIcon />}
           value={draft.phone}
-          error={fieldErrors.phone}
+          hasError={Boolean(fieldErrors.phone)}
           onChange={(e) => updateField("phone", e.target.value)}
         />
 
@@ -150,7 +168,7 @@ function Register({
           onChange={(e) => updateField("password", e.target.value)}
           placeholder="Create a strong password"
           autoComplete="new-password"
-          error={fieldErrors.password}
+          hasError={Boolean(fieldErrors.password)}
           showStrength
         />
 
@@ -161,7 +179,7 @@ function Register({
           onChange={(e) => updateField("confirmPassword", e.target.value)}
           placeholder="Re-enter your password"
           autoComplete="new-password"
-          error={fieldErrors.confirmPassword}
+          hasError={Boolean(fieldErrors.confirmPassword)}
         />
 
         <div className="auth-field">
@@ -193,9 +211,6 @@ function Register({
               .
             </span>
           </label>
-          {fieldErrors.agreedToTerms && (
-            <span className="auth-field-error">{fieldErrors.agreedToTerms}</span>
-          )}
         </div>
 
         <button

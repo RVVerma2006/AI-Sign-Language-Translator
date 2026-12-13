@@ -5,7 +5,9 @@ import Register from "./pages/Register";
 import ForgotPassword from "./pages/ForgotPassword";
 import TermsAndConditions from "./pages/TermsAndConditions";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
-import { getActiveSession, logoutUser } from "./services/authService";
+import Toast from "./components/Toast";
+import { getActiveSession, logoutUser, verifyStoredSession } from "./services/authService";
+import { startBackendWakeup } from "./services/keepAlive";
 import "./App.css";
 
 const KNOWN_PATHS = new Set([
@@ -38,7 +40,6 @@ function App() {
   const [session, setSession] = useState(() => getActiveSession());
   const [path, setPath] = useState(() => {
     const initial = normalizePath(window.location.pathname);
-    // Terms & Conditions / Privacy Policy are only accessible from Registration
     if (LEGAL_PATHS.has(initial)) {
       window.history.replaceState({}, "", "/register");
       return "/register";
@@ -46,9 +47,37 @@ function App() {
     return initial;
   });
   const [canAccessLegal, setCanAccessLegal] = useState(false);
-  const [authNotice, setAuthNotice] = useState("");
   const [prefilledEmail, setPrefilledEmail] = useState("");
   const [registerDraft, setRegisterDraft] = useState(INITIAL_REGISTER_DRAFT);
+  const [toast, setToast] = useState(null);
+
+  const showToast = useCallback(({ type = "info", message, duration }) => {
+    if (!message) return;
+    setToast({
+      id: Date.now() + Math.random(),
+      type,
+      message,
+      duration,
+    });
+  }, []);
+
+  const dismissToast = useCallback(() => {
+    setToast(null);
+  }, []);
+
+  useEffect(() => {
+    const stopWakeup = startBackendWakeup();
+    let active = true;
+    verifyStoredSession().then((verifiedSession) => {
+      if (active) {
+        setSession(verifiedSession);
+      }
+    });
+    return () => {
+      active = false;
+      stopWakeup();
+    };
+  }, []);
 
   const navigate = useCallback((nextPath, options = {}) => {
     const normalized = normalizePath(nextPath);
@@ -68,15 +97,11 @@ function App() {
     if (options.email !== undefined) {
       setPrefilledEmail(options.email);
     }
-    if (options.notice !== undefined) {
-      setAuthNotice(options.notice);
-    } else {
-      setAuthNotice("");
-    }
 
     if (window.location.pathname !== normalized) {
       window.history.pushState({}, "", normalized);
     }
+    window.scrollTo(0, 0);
     setPath(normalized);
   }, []);
 
@@ -101,20 +126,36 @@ function App() {
   const handleLoginSuccess = (newSession) => {
     setSession(newSession);
     navigate("/");
+    showToast({
+      type: "success",
+      message: `Welcome back, ${newSession.user.name}! You have signed in successfully.`,
+    });
   };
 
   const handleRegisterSuccess = ({ email, message }) => {
     setRegisterDraft(INITIAL_REGISTER_DRAFT);
-    navigate("/login", { email, notice: message });
+    navigate("/login", { email });
+    showToast({
+      type: "success",
+      message,
+    });
   };
 
   const handleResetSuccess = ({ email, message }) => {
-    navigate("/login", { email, notice: message });
+    navigate("/login", { email });
+    showToast({
+      type: "success",
+      message,
+    });
   };
 
   const handleLogout = () => {
     logoutUser();
     setSession(null);
+    showToast({
+      type: "info",
+      message: "You have been logged out successfully.",
+    });
   };
 
   const handleOpenTerms = () => {
@@ -129,19 +170,19 @@ function App() {
     navigate("/register");
   };
 
+  let pageView = null;
+
   if (path === "/login") {
-    return (
+    pageView = (
       <Login
         onNavigate={navigate}
         onLoginSuccess={handleLoginSuccess}
-        noticeMessage={authNotice}
+        onShowToast={showToast}
         prefilledEmail={prefilledEmail}
       />
     );
-  }
-
-  if (path === "/register") {
-    return (
+  } else if (path === "/register") {
+    pageView = (
       <Register
         draft={registerDraft}
         onDraftChange={setRegisterDraft}
@@ -149,44 +190,47 @@ function App() {
         onOpenTerms={handleOpenTerms}
         onOpenPrivacy={handleOpenPrivacy}
         onRegisterSuccess={handleRegisterSuccess}
+        onShowToast={showToast}
       />
     );
-  }
-
-  if (path === "/forgot-password") {
-    return (
+  } else if (path === "/forgot-password") {
+    pageView = (
       <ForgotPassword
         onNavigate={navigate}
         onResetSuccess={handleResetSuccess}
+        onShowToast={showToast}
         prefilledEmail={prefilledEmail}
       />
     );
-  }
-
-  if (path === "/terms" && canAccessLegal) {
-    return (
+  } else if (path === "/terms" && canAccessLegal) {
+    pageView = (
       <TermsAndConditions
         onBackToRegister={handleBackToRegister}
         onSwitchToPrivacy={handleOpenPrivacy}
       />
     );
-  }
-
-  if (path === "/privacy" && canAccessLegal) {
-    return (
+  } else if (path === "/privacy" && canAccessLegal) {
+    pageView = (
       <PrivacyPolicy
         onBackToRegister={handleBackToRegister}
         onSwitchToTerms={handleOpenTerms}
       />
     );
+  } else {
+    pageView = (
+      <Home
+        user={session?.user || null}
+        onNavigate={navigate}
+        onLogout={handleLogout}
+      />
+    );
   }
 
   return (
-    <Home
-      user={session?.user || null}
-      onNavigate={navigate}
-      onLogout={handleLogout}
-    />
+    <>
+      <Toast toast={toast} onDismiss={dismissToast} />
+      {pageView}
+    </>
   );
 }
 

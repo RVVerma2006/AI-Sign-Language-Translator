@@ -281,7 +281,24 @@ function Camera({ onLandmarksFrame, onDetectionChange }) {
   return (
     <section className="card camera-card" aria-label="Webcam Preview">
       <div className="card-header">
-        <h2>Webcam &amp; Hand Detection</h2>
+        <div className="card-title-group">
+          <span className="card-icon-badge" aria-hidden="true">
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M23 7l-7 5 7 5V7z" />
+              <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+            </svg>
+          </span>
+          <h2>Webcam &amp; Hand Detection</h2>
+        </div>
         <div className="badge-group">
           <span className={`badge ${isCameraActive ? "badge-active" : "badge-idle"}`}>
             {cameraStatus === "starting"
@@ -304,7 +321,13 @@ function Camera({ onLandmarksFrame, onDetectionChange }) {
         </div>
       </div>
 
-      <div className="video-container">
+      <div className={`video-container ${isCameraActive ? "video-active" : ""}`}>
+        {isCameraActive && (
+          <div className="video-live-pill">
+            <span className="video-live-dot" aria-hidden="true" />
+            LIVE
+          </div>
+        )}
         <video
           ref={videoRef}
           autoPlay
@@ -319,35 +342,30 @@ function Camera({ onLandmarksFrame, onDetectionChange }) {
         />
         {!isCameraActive && (
           <div className="video-placeholder">
+            <span className="placeholder-icon-ring" aria-hidden="true">
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M23 7l-7 5 7 5V7z" />
+                <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+              </svg>
+            </span>
             <p className="placeholder-title">
               {isStarting ? "Initializing camera and MediaPipe..." : "Camera is currently stopped"}
             </p>
             <p className="placeholder-subtitle">
-              Click <strong>Start Camera</strong> to enable live hand landmark detection.
+              Click <strong>Start Camera</strong> to enable real-time 21-point hand landmark
+              tracking.
             </p>
           </div>
         )}
-      </div>
-
-      <div className="hand-telemetry" aria-live="polite">
-        <div className="telemetry-item">
-          <span className="telemetry-label">Detected Hands:</span>
-          <span className="telemetry-value">{detectedHands.length} / 2</span>
-        </div>
-        <div className="telemetry-item">
-          <span className="telemetry-label">Hands:</span>
-          <span className="telemetry-hands">
-            {detectedHands.length > 0 ? (
-              detectedHands.map((hand) => (
-                <span key={hand.handIndex} className="hand-pill">
-                  {hand.handedness} ({Math.round(hand.score * 100)}%) · {hand.landmarkCount} pts
-                </span>
-              ))
-            ) : (
-              <span className="telemetry-muted">None</span>
-            )}
-          </span>
-        </div>
       </div>
 
       {cameraError && (
@@ -361,14 +379,64 @@ function Camera({ onLandmarksFrame, onDetectionChange }) {
         </p>
       )}
 
-      <div className="button-group">
+      <div className="camera-footer-row">
+        <div className="hand-telemetry" aria-live="polite">
+          <div className="telemetry-item">
+            <span className="telemetry-label">Detected Hands:</span>
+            <span className="telemetry-value">{detectedHands.length} / 2</span>
+          </div>
+          <div className="telemetry-item">
+            <span className="telemetry-label">Hands:</span>
+            <span className="telemetry-hands">
+              {detectedHands.length > 0 ? (
+                detectedHands.map((hand) => (
+                  <span key={hand.handIndex} className="hand-pill">
+                    {hand.handedness} ({Math.round(hand.score * 100)}%) · {hand.landmarkCount} pts
+                  </span>
+                ))
+              ) : (
+                <span className="telemetry-muted">None</span>
+              )}
+            </span>
+          </div>
+        </div>
+
         <button
           type="button"
-          className={`btn ${isCameraActive ? "btn-danger" : "btn-primary"}`}
+          className={`btn camera-action-btn ${isCameraActive ? "btn-danger" : "btn-primary"}`}
           onClick={isCameraActive ? stopCamera : startCamera}
           disabled={isStarting}
           aria-pressed={isCameraActive}
         >
+          {isCameraActive ? (
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="6" y="6" width="12" height="12" rx="2" />
+            </svg>
+          ) : (
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polygon points="5 3 19 12 5 21 5 3" />
+            </svg>
+          )}
           {isStarting
             ? "Starting..."
             : isCameraActive

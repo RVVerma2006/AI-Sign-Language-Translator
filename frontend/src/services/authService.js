@@ -1,20 +1,11 @@
 /**
- * Client-side authentication service (frontend-only demo mode, no database required).
- * Persists registered accounts and active session in browser storage.
+ * Authentication API service connecting the React frontend to FastAPI + MySQL.
+ * Persists the JWT session token and user profile in browser storage.
  */
 
-const USERS_STORAGE_KEY = "isl_translator_users_v1";
+import { API_BASE_URL } from "./apiConfig";
+
 const SESSION_STORAGE_KEY = "isl_translator_session_v1";
-const RESET_CODES_KEY = "isl_translator_reset_codes_v1";
-
-export const DEMO_ACCOUNT = {
-  id: "demo-user",
-  name: "Demo Signer",
-  email: "demo@signtranslate.ai",
-  phone: "+91 98765 43210",
-  password: "Password123",
-};
-
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function safeGetStorage(storage, key) {
@@ -39,45 +30,6 @@ function safeRemoveStorage(storage, key) {
   } catch {
     // Ignore storage errors
   }
-}
-
-function loadUsers() {
-  const raw = safeGetStorage(window.localStorage, USERS_STORAGE_KEY);
-  if (!raw) {
-    const initial = [DEMO_ACCOUNT];
-    safeSetStorage(window.localStorage, USERS_STORAGE_KEY, JSON.stringify(initial));
-    return initial;
-  }
-  try {
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
-    }
-  } catch {
-    // Fallback to initial demo account
-  }
-  const initial = [DEMO_ACCOUNT];
-  safeSetStorage(window.localStorage, USERS_STORAGE_KEY, JSON.stringify(initial));
-  return initial;
-}
-
-function saveUsers(users) {
-  safeSetStorage(window.localStorage, USERS_STORAGE_KEY, JSON.stringify(users));
-}
-
-function loadResetCodes() {
-  const raw = safeGetStorage(window.sessionStorage, RESET_CODES_KEY);
-  if (!raw) return {};
-  try {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveResetCodes(codes) {
-  safeSetStorage(window.sessionStorage, RESET_CODES_KEY, JSON.stringify(codes));
 }
 
 export function normalizeEmail(email) {
@@ -129,6 +81,70 @@ export function evaluatePasswordStrength(password) {
   };
 }
 
+function extractApiError(data, fallbackMessage) {
+  if (!data) return fallbackMessage;
+  if (typeof data.detail === "string" && data.detail.trim()) {
+    return data.detail;
+  }
+  if (Array.isArray(data.detail) && data.detail.length > 0) {
+    const first = data.detail[0];
+    if (first && typeof first.msg === "string") {
+      return first.msg.replace(/^Value error,\s*/i, "");
+    }
+  }
+  if (typeof data.message === "string" && data.message.trim()) {
+    return data.message;
+  }
+  return fallbackMessage;
+}
+
+async function apiRequest(path, { method = "GET", body = null, token = null } = {}) {
+  const headers = {
+    "Content-Type": "application/json",
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body !== null ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error(
+      "Cannot reach the backend server. Please verify FastAPI is running on port 8000."
+    );
+  }
+
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
+  }
+
+  if (!response.ok) {
+    const error = new Error(extractApiError(data, "Request failed. Please try again."));
+    error.status = response.status;
+    throw error;
+  }
+
+  return data;
+}
+
+function mapUser(apiUser) {
+  return {
+    id: apiUser.id,
+    name: apiUser.full_name || apiUser.name || "",
+    full_name: apiUser.full_name || apiUser.name || "",
+    email: apiUser.email,
+    phone: apiUser.phone || "",
+  };
+}
+
 export function getActiveSession() {
   const localRaw = safeGetStorage(window.localStorage, SESSION_STORAGE_KEY);
   const sessionRaw = safeGetStorage(window.sessionStorage, SESSION_STORAGE_KEY);
@@ -137,7 +153,7 @@ export function getActiveSession() {
 
   try {
     const parsed = JSON.parse(raw);
-    if (parsed && parsed.user && parsed.user.email) {
+    if (parsed && parsed.accessToken && parsed.user && parsed.user.email) {
       return parsed;
     }
   } catch {
@@ -146,14 +162,10 @@ export function getActiveSession() {
   return null;
 }
 
-function persistSession(user, rememberMe = true) {
+function persistSession(accessToken, apiUser, rememberMe = true) {
   const payload = {
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      phone: user.phone || "",
-    },
+    accessToken,
+    user: mapUser(apiUser),
     signedInAt: new Date().toISOString(),
   };
 
@@ -165,137 +177,172 @@ function persistSession(user, rememberMe = true) {
   return payload;
 }
 
-export function loginUser({ email, password, rememberMe = true }) {
+export async function loginUser({ email, password, rememberMe = true }) {
   const normalized = normalizeEmail(email);
+  if (!normalized) {
+    throw new Error("Please enter your email address.");
+  }
   if (!isValidEmail(normalized)) {
-    throw new Error("Please enter a valid email address.");
+    throw new Error("Please enter a valid email address (for example, name@example.com).");
   }
   if (!password) {
     throw new Error("Please enter your password.");
   }
 
-  const users = loadUsers();
-  const matched = users.find((u) => normalizeEmail(u.email) === normalized);
+  const data = await apiRequest("/api/auth/login", {
+    method: "POST",
+    body: {
+      email: normalized,
+      password,
+      remember_me: rememberMe,
+    },
+  });
 
-  if (!matched || matched.password !== password) {
-    throw new Error("Invalid email or password. Please check your credentials or create an account.");
-  }
-
-  return persistSession(matched, rememberMe);
+  return persistSession(data.access_token, data.user, rememberMe);
 }
 
-export function registerUser({ name, email, phone, password }) {
+export async function registerUser({
+  name,
+  email,
+  phone,
+  password,
+  agreedToTerms = true,
+}) {
   const trimmedName = String(name || "").trim();
   const normalized = normalizeEmail(email);
   const trimmedPhone = String(phone || "").trim();
 
+  if (!trimmedName) {
+    throw new Error("Please enter your full name.");
+  }
   if (trimmedName.length < 2) {
-    throw new Error("Please enter your full name (at least 2 characters).");
+    throw new Error("Full name must be at least 2 characters long.");
+  }
+  if (!normalized) {
+    throw new Error("Please enter your email address.");
   }
   if (!isValidEmail(normalized)) {
-    throw new Error("Please enter a valid email address.");
+    throw new Error("Please enter a valid email address (for example, name@example.com).");
+  }
+  if (!trimmedPhone) {
+    throw new Error("Please enter your phone number.");
   }
   if (!isValidPhone(trimmedPhone)) {
-    throw new Error("Please enter a valid phone number (7–15 digits).");
+    throw new Error("Please enter a valid phone number containing 7 to 15 digits.");
   }
 
   const strength = evaluatePasswordStrength(password);
+  if (!password) {
+    throw new Error("Please create a password.");
+  }
   if (!strength.isAcceptable) {
     throw new Error(
-      "Password must be at least 8 characters and include lowercase letters plus an uppercase letter or number."
+      "Password must be at least 8 characters long and include lowercase letters along with an uppercase letter or number."
     );
   }
-
-  const users = loadUsers();
-  const exists = users.some((u) => normalizeEmail(u.email) === normalized);
-  if (exists) {
-    throw new Error("An account with this email already exists. Please login instead.");
+  if (!agreedToTerms) {
+    throw new Error("Please agree to the Terms & Conditions and Privacy Policy to create your account.");
   }
 
-  const newUser = {
-    id: `user-${Date.now()}`,
-    name: trimmedName,
-    email: normalized,
-    phone: trimmedPhone,
-    password,
-  };
-
-  saveUsers([...users, newUser]);
+  const data = await apiRequest("/api/auth/register", {
+    method: "POST",
+    body: {
+      full_name: trimmedName,
+      email: normalized,
+      phone: trimmedPhone,
+      password,
+      agreed_to_terms: true,
+    },
+  });
 
   return {
-    id: newUser.id,
-    name: newUser.name,
-    email: newUser.email,
-    phone: newUser.phone,
+    message: data.message,
+    user: mapUser(data.user),
   };
 }
 
-export function requestPasswordReset(email) {
+export async function requestPasswordReset(email) {
   const normalized = normalizeEmail(email);
+  if (!normalized) {
+    throw new Error("Please enter your registered email address.");
+  }
   if (!isValidEmail(normalized)) {
-    throw new Error("Please enter a valid email address.");
+    throw new Error("Please enter a valid email address (for example, name@example.com).");
   }
 
-  const code = String(Math.floor(100000 + Math.random() * 900000));
-  const codes = loadResetCodes();
-  codes[normalized] = {
-    code,
-    expiresAt: Date.now() + 15 * 60 * 1000,
-  };
-  saveResetCodes(codes);
+  const data = await apiRequest("/api/auth/forgot-password", {
+    method: "POST",
+    body: { email: normalized },
+  });
 
   return {
     email: normalized,
-    demoCode: code,
+    message: data.message,
+    delivery: data.delivery,
+    demoCode: data.dev_code || "",
   };
 }
 
-export function resetPassword({ email, code, newPassword }) {
+export async function resetPassword({ email, code, newPassword }) {
   const normalized = normalizeEmail(email);
   const trimmedCode = String(code || "").trim();
 
+  if (!normalized) {
+    throw new Error("Please enter your registered email address.");
+  }
   if (!isValidEmail(normalized)) {
-    throw new Error("Please enter a valid email address.");
+    throw new Error("Please enter a valid email address (for example, name@example.com).");
   }
-
-  const codes = loadResetCodes();
-  const entry = codes[normalized];
-  if (!entry || entry.code !== trimmedCode) {
-    throw new Error("Invalid verification code. Please check the recovery code shown above.");
+  if (!trimmedCode) {
+    throw new Error("Please enter the 6-digit verification code.");
   }
-  if (Date.now() > entry.expiresAt) {
-    throw new Error("Verification code expired. Please request a new recovery email.");
+  if (!/^\d{6}$/.test(trimmedCode)) {
+    throw new Error("Verification code must be a 6-digit number.");
   }
 
   const strength = evaluatePasswordStrength(newPassword);
+  if (!newPassword) {
+    throw new Error("Please enter a new password.");
+  }
   if (!strength.isAcceptable) {
     throw new Error(
-      "New password must be at least 8 characters and include lowercase letters plus an uppercase letter or number."
+      "New password must be at least 8 characters long and include lowercase letters along with an uppercase letter or number."
     );
   }
 
-  const users = loadUsers();
-  const existingIndex = users.findIndex((u) => normalizeEmail(u.email) === normalized);
-  if (existingIndex >= 0) {
-    users[existingIndex] = {
-      ...users[existingIndex],
-      password: newPassword,
-    };
-  } else {
-    users.push({
-      id: `user-${Date.now()}`,
-      name: normalized.split("@")[0],
+  const data = await apiRequest("/api/auth/reset-password", {
+    method: "POST",
+    body: {
       email: normalized,
-      phone: "",
-      password: newPassword,
+      code: trimmedCode,
+      new_password: newPassword,
+    },
+  });
+
+  return {
+    email: normalized,
+    message: data.message,
+  };
+}
+
+export async function verifyStoredSession() {
+  const existing = getActiveSession();
+  if (!existing?.accessToken) return null;
+
+  try {
+    const apiUser = await apiRequest("/api/auth/me", {
+      token: existing.accessToken,
     });
+    const rememberMe = Boolean(safeGetStorage(window.localStorage, SESSION_STORAGE_KEY));
+    return persistSession(existing.accessToken, apiUser, rememberMe);
+  } catch (error) {
+    if (error.status === 401) {
+      logoutUser();
+      return null;
+    }
+    // Keep cached session if backend is temporarily unreachable
+    return existing;
   }
-  saveUsers(users);
-
-  delete codes[normalized];
-  saveResetCodes(codes);
-
-  return { email: normalized };
 }
 
 export function logoutUser() {

@@ -13,16 +13,15 @@ import {
 function ForgotPassword({
   onNavigate,
   onResetSuccess,
+  onShowToast,
   prefilledEmail = "",
 }) {
-  const [step, setStep] = useState("request"); // "request" | "verify" | "done"
+  const [step, setStep] = useState("request"); // "request" | "verify"
   const [email, setEmail] = useState(prefilledEmail);
   const [code, setCode] = useState("");
-  const [demoCode, setDemoCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
-  const [formError, setFormError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -31,81 +30,145 @@ function ForgotPassword({
     }
   }, [prefilledEmail]);
 
-  const handleRequestSubmit = (event) => {
+  const notifyRecoveryDelivery = (result) => {
+    if (result.demoCode) {
+      onShowToast?.({
+        type: "info",
+        message: `Dev mode (SMTP password not set): Your 6-digit recovery code is ${result.demoCode}.`,
+        duration: 10000,
+      });
+      return;
+    }
+
+    onShowToast?.({
+      type: "success",
+      message:
+        result.delivery === "email"
+          ? `A 6-digit verification code has been sent to ${result.email}. Please check your inbox and spam folder.`
+          : result.message,
+    });
+  };
+
+  const handleRequestSubmit = async (event) => {
     event.preventDefault();
-    setFormError("");
+    if (!email.trim()) {
+      setFieldErrors({ email: "Please enter your registered email address." });
+      onShowToast?.({ type: "error", message: "Please enter your registered email address." });
+      return;
+    }
     if (!isValidEmail(email)) {
-      setFieldErrors({ email: "Enter a valid email address." });
+      setFieldErrors({
+        email: "Please enter a valid email address (for example, name@example.com).",
+      });
+      onShowToast?.({
+        type: "error",
+        message: "Please enter a valid email address (for example, name@example.com).",
+      });
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const result = requestPasswordReset(email);
+      const result = await requestPasswordReset(email);
       setEmail(result.email);
-      setDemoCode(result.demoCode);
       setFieldErrors({});
       setStep("verify");
+      notifyRecoveryDelivery(result);
     } catch (error) {
-      setFormError(error.message || "Unable to send recovery email.");
+      onShowToast?.({
+        type: "error",
+        message: error.message || "Unable to send recovery email.",
+      });
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleResetSubmit = (event) => {
+  const handleResetSubmit = async (event) => {
     event.preventDefault();
-    setFormError("");
 
     const errors = {};
-    if (!/^\d{6}$/.test(code.trim())) {
-      errors.code = "Enter the 6-digit verification code.";
+    if (!code.trim()) {
+      errors.code = "Please enter the 6-digit verification code.";
+    } else if (!/^\d{6}$/.test(code.trim())) {
+      errors.code = "Verification code must be a 6-digit number.";
     }
     const strength = evaluatePasswordStrength(newPassword);
-    if (!strength.isAcceptable) {
+    if (!newPassword) {
+      errors.newPassword = "Please enter a new password.";
+    } else if (!strength.isAcceptable) {
       errors.newPassword =
-        "Use 8+ characters with lowercase letters and an uppercase letter or number.";
+        "New password must be at least 8 characters long and include lowercase letters along with an uppercase letter or number.";
     }
     if (!confirmPassword) {
       errors.confirmPassword = "Please confirm your new password.";
     } else if (newPassword !== confirmPassword) {
-      errors.confirmPassword = "Passwords do not match.";
+      errors.confirmPassword =
+        "New passwords do not match. Please enter the same password in both fields.";
     }
 
     setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) return;
+    const firstError = errors.code || errors.newPassword || errors.confirmPassword;
+    if (firstError) {
+      onShowToast?.({ type: "error", message: firstError });
+      return;
+    }
 
     setIsSubmitting(true);
     try {
-      resetPassword({ email, code, newPassword });
-      setStep("done");
+      const result = await resetPassword({ email, code, newPassword });
+      onResetSuccess({
+        email,
+        message: result.message || "Password reset successful. Please login with your new password.",
+      });
     } catch (error) {
-      setFormError(error.message || "Unable to reset password.");
+      onShowToast?.({
+        type: "error",
+        message: error.message || "Unable to reset password.",
+      });
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleResendCode = () => {
-    setFormError("");
+  const handleResendCode = async () => {
     try {
-      const result = requestPasswordReset(email);
-      setDemoCode(result.demoCode);
+      const result = await requestPasswordReset(email);
+      notifyRecoveryDelivery(result);
     } catch (error) {
-      setFormError(error.message || "Unable to resend recovery code.");
+      onShowToast?.({
+        type: "error",
+        message: error.message || "Unable to resend recovery code.",
+      });
     }
   };
 
-  const subtitleByStep = {
-    request: "Enter your registered email to receive a password recovery link.",
-    verify: `Enter the 6-digit code generated for ${email} and choose a new password.`,
-    done: "Your password has been updated. You can now sign in with your new password.",
-  };
+  const subtitle =
+    step === "request"
+      ? "Enter your registered email to receive a password recovery code."
+      : `Enter the 6-digit code sent to ${email} and choose a new password.`;
 
   return (
     <AuthLayout
-      title={step === "done" ? "Password Updated" : "Forgot Password"}
-      subtitle={subtitleByStep[step]}
+      title="Forgot Password"
+      subtitle={subtitle}
+      headerExtra={
+        <div className="auth-step-pills" aria-live="polite">
+          <span
+            className={`auth-step-dot ${step === "request" ? "active" : "done"}`}
+            aria-hidden="true"
+          />
+          <span
+            className={`auth-step-dot ${step === "verify" ? "active" : ""}`}
+            aria-hidden="true"
+          />
+          <span>
+            {step === "request"
+              ? "Step 1 of 2 · Verify Email"
+              : "Step 2 of 2 · Set New Password"}
+          </span>
+        </div>
+      }
       footer={
         <>
           <span>
@@ -129,12 +192,6 @@ function ForgotPassword({
         </>
       }
     >
-      {formError && (
-        <div className="auth-banner auth-banner-error" role="alert">
-          {formError}
-        </div>
-      )}
-
       {step === "request" && (
         <form className="auth-form" onSubmit={handleRequestSubmit} noValidate>
           <AuthField
@@ -145,7 +202,7 @@ function ForgotPassword({
             autoComplete="email"
             icon={<MailIcon />}
             value={email}
-            error={fieldErrors.email}
+            hasError={Boolean(fieldErrors.email)}
             onChange={(e) => {
               setEmail(e.target.value);
               if (fieldErrors.email) {
@@ -165,122 +222,91 @@ function ForgotPassword({
       )}
 
       {step === "verify" && (
-        <>
-          <div className="auth-banner auth-banner-info" role="status">
-            Frontend demo recovery code:{" "}
-            <span className="auth-code-highlight">{demoCode}</span>
-          </div>
-
-          <form className="auth-form" onSubmit={handleResetSubmit} noValidate>
-            <div className="auth-field">
-              <div className="auth-links-row" style={{ marginTop: 0 }}>
-                <label className="auth-label" htmlFor="reset-code">
-                  Verification Code
-                </label>
-                <button
-                  type="button"
-                  className="auth-link-btn"
-                  onClick={handleResendCode}
-                >
-                  Resend code
-                </button>
-              </div>
-              <input
-                id="reset-code"
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                className={`auth-input auth-input-no-icon ${
-                  fieldErrors.code ? "auth-input-error" : ""
-                }`}
-                placeholder="Enter 6-digit code"
-                value={code}
-                onChange={(e) => {
-                  setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
-                  if (fieldErrors.code) {
-                    setFieldErrors((prev) => ({ ...prev, code: "" }));
-                  }
-                }}
-                aria-invalid={Boolean(fieldErrors.code)}
-              />
-              {fieldErrors.code && (
-                <span className="auth-field-error">{fieldErrors.code}</span>
-              )}
-            </div>
-
-            <PasswordField
-              id="reset-new-password"
-              label="New Password"
-              value={newPassword}
-              onChange={(e) => {
-                setNewPassword(e.target.value);
-                if (fieldErrors.newPassword) {
-                  setFieldErrors((prev) => ({ ...prev, newPassword: "" }));
-                }
-              }}
-              placeholder="Create a new password"
-              autoComplete="new-password"
-              error={fieldErrors.newPassword}
-              showStrength
-            />
-
-            <PasswordField
-              id="reset-confirm-password"
-              label="Confirm New Password"
-              value={confirmPassword}
-              onChange={(e) => {
-                setConfirmPassword(e.target.value);
-                if (fieldErrors.confirmPassword) {
-                  setFieldErrors((prev) => ({ ...prev, confirmPassword: "" }));
-                }
-              }}
-              placeholder="Re-enter your new password"
-              autoComplete="new-password"
-              error={fieldErrors.confirmPassword}
-            />
-
-            <div className="auth-actions-stack">
-              <button
-                type="submit"
-                className="auth-submit-btn"
-                disabled={isSubmitting}
-              >
-                {isSubmitting ? "Updating..." : "Reset Password"}
-              </button>
+        <form className="auth-form" onSubmit={handleResetSubmit} noValidate>
+          <div className="auth-field">
+            <div className="auth-links-row" style={{ marginTop: 0 }}>
+              <label className="auth-label" htmlFor="reset-code">
+                Verification Code
+              </label>
               <button
                 type="button"
-                className="auth-secondary-btn"
-                onClick={() => {
-                  setFormError("");
-                  setFieldErrors({});
-                  setStep("request");
-                }}
+                className="auth-link-btn"
+                onClick={handleResendCode}
               >
-                Use a different email
+                Resend code
               </button>
             </div>
-          </form>
-        </>
-      )}
-
-      {step === "done" && (
-        <div className="auth-actions-stack">
-          <div className="auth-banner auth-banner-success" role="status">
-            Password updated for <strong>{email}</strong>.
+            <input
+              id="reset-code"
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              className={`auth-input auth-input-otp ${
+                fieldErrors.code ? "auth-input-error" : ""
+              }`}
+              placeholder="Enter 6-digit code"
+              value={code}
+              onChange={(e) => {
+                setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                if (fieldErrors.code) {
+                  setFieldErrors((prev) => ({ ...prev, code: "" }));
+                }
+              }}
+              aria-invalid={Boolean(fieldErrors.code)}
+            />
           </div>
-          <button
-            type="button"
-            className="auth-submit-btn"
-            onClick={() =>
-              onResetSuccess({
-                email,
-                message: "Password reset successful. Please login with your new password.",
-              })
-            }
-          >
-            Go to Login
-          </button>
-        </div>
+
+          <PasswordField
+            id="reset-new-password"
+            label="New Password"
+            value={newPassword}
+            onChange={(e) => {
+              setNewPassword(e.target.value);
+              if (fieldErrors.newPassword) {
+                setFieldErrors((prev) => ({ ...prev, newPassword: "" }));
+              }
+            }}
+            placeholder="Create a new password"
+            autoComplete="new-password"
+            hasError={Boolean(fieldErrors.newPassword)}
+            showStrength
+          />
+
+          <PasswordField
+            id="reset-confirm-password"
+            label="Confirm New Password"
+            value={confirmPassword}
+            onChange={(e) => {
+              setConfirmPassword(e.target.value);
+              if (fieldErrors.confirmPassword) {
+                setFieldErrors((prev) => ({ ...prev, confirmPassword: "" }));
+              }
+            }}
+            placeholder="Re-enter your new password"
+            autoComplete="new-password"
+            hasError={Boolean(fieldErrors.confirmPassword)}
+          />
+
+          <div className="auth-actions-stack">
+            <button
+              type="submit"
+              className="auth-submit-btn"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? "Updating..." : "Reset Password"}
+            </button>
+            <button
+              type="button"
+              className="auth-secondary-btn"
+              onClick={() => {
+                setFieldErrors({});
+                setStep("request");
+              }}
+            >
+              Use a different email
+            </button>
+          </div>
+        </form>
       )}
     </AuthLayout>
   );

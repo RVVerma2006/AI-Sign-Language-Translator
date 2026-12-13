@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Camera from "../components/Camera";
 import TranslationPanel from "../components/TranslationPanel";
-import AudioControls from "../components/AudioControls";
 import { TranslationWebSocketService } from "../services/websocket";
 
 const STATUS_LABELS = {
@@ -25,11 +24,6 @@ function Home({ user, onNavigate, onLogout }) {
     smoothedLetter: null,
     confidence: null,
     mode: "static",
-  });
-  const [detectionState, setDetectionState] = useState({
-    extractionStatus: "idle",
-    handCount: 0,
-    hands: [],
   });
 
   useEffect(() => {
@@ -103,7 +97,6 @@ function Home({ user, onNavigate, onLogout }) {
   }, []);
 
   const handleDetectionChange = useCallback((summary) => {
-    setDetectionState(summary);
     if (summary?.handCount === 0) {
       setRecognitionInfo((prev) => ({
         ...prev,
@@ -140,52 +133,86 @@ function Home({ user, onNavigate, onLogout }) {
     });
   };
 
-  return (
-    <div className="app-shell">
-      <header className="app-header">
-        <div className="header-brand">
-          <h1>AI Sign Language Translator</h1>
-          <p className="header-subtitle">
-            Real-time ISL A–Z recognition via MediaPipe landmarks, TensorFlow, and speech synthesis
-          </p>
-        </div>
+  const userInitial = user?.name?.trim()?.charAt(0)?.toUpperCase() || "U";
 
-        <div className="header-status">
-          <span className={`ws-indicator ws-${wsStatus}`}>
-            <span className="ws-dot" aria-hidden="true" />
-            {STATUS_LABELS[wsStatus] || wsStatus}
-          </span>
-          {(wsStatus === "disconnected" || wsStatus === "error") && (
-            <button type="button" className="btn btn-small" onClick={handleReconnect}>
-              Reconnect
-            </button>
-          )}
-          {user ? (
-            <div className="user-session-pill">
-              <span className="user-session-name" title={user.email}>
-                {user.name}
-              </span>
-              {onLogout && (
-                <button
-                  type="button"
-                  className="btn btn-small btn-outline"
-                  onClick={onLogout}
-                >
-                  Logout
-                </button>
-              )}
+  return (
+    <div className="app-page">
+      <header className="app-header">
+        <div className="app-header-inner">
+          <div className="header-brand">
+            <div className="header-logo-badge" aria-hidden="true">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M18 11V6a2 2 0 0 0-4 0v5" />
+                <path d="M14 10V4a2 2 0 0 0-4 0v6" />
+                <path d="M10 10.5V6a2 2 0 0 0-4 0v8" />
+                <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+              </svg>
             </div>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-small btn-primary"
-              onClick={() => onNavigate?.("/login")}
-            >
-              Sign In
-            </button>
-          )}
+            <div className="header-title-wrap">
+              <h1>AI Sign Language Translator</h1>
+              <p className="header-subtitle">
+                Real-time ISL A–Z recognition via MediaPipe landmarks, TensorFlow, and speech synthesis
+              </p>
+            </div>
+          </div>
+
+          <div className="header-status">
+            {user ? (
+              <div className="user-session-pill">
+                <span className="user-avatar-chip" aria-hidden="true">
+                  {userInitial}
+                </span>
+                <span className="user-session-name" title={user.email}>
+                  {user.name}
+                </span>
+                {onLogout && (
+                  <button
+                    type="button"
+                    className="btn btn-small btn-outline"
+                    onClick={onLogout}
+                  >
+                    Logout
+                  </button>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-small btn-primary"
+                onClick={() => onNavigate?.("/login")}
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                  <polyline points="10 17 15 12 10 7" />
+                  <line x1="15" y1="12" x2="3" y2="12" />
+                </svg>
+                Sign In
+              </button>
+            )}
+          </div>
         </div>
       </header>
+
+      <div className="app-shell">
 
       {wsError && (
         <div className="global-alert" role="status">
@@ -207,16 +234,62 @@ function Home({ user, onNavigate, onLogout }) {
             onAddSpace={() => sendTextControl("space")}
             onBackspace={() => sendTextControl("backspace")}
             onClear={() => sendTextControl("clear")}
-            onConfirmRepeat={() => sendTextControl("confirm_repeat")}
-            onTestWebSocket={handleTestWebSocket}
-            isConnected={wsStatus === "connected"}
-            serverMessage={serverMessage}
-            detectionState={detectionState}
             recognitionInfo={recognitionInfo}
           />
-          <AudioControls text={accumulatedText} />
         </div>
       </main>
+
+      <section className="card connection-section" aria-label="WebSocket Connection Status">
+        <div className="connection-info">
+          <span className="card-icon-badge" aria-hidden="true">
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+            </svg>
+          </span>
+          <div>
+            <h2>WebSocket Connection &amp; Diagnostics</h2>
+            <p className="connection-message">
+              {serverMessage ||
+                (wsStatus === "connected"
+                  ? "Connected to translation WebSocket."
+                  : STATUS_LABELS[wsStatus] || "Checking connection...")}
+            </p>
+          </div>
+        </div>
+
+        <div className="connection-actions">
+          <span className={`ws-indicator ws-${wsStatus}`}>
+            <span className="ws-dot" aria-hidden="true" />
+            {STATUS_LABELS[wsStatus] || wsStatus}
+          </span>
+
+          <button
+            type="button"
+            className="btn btn-small btn-outline"
+            onClick={handleTestWebSocket}
+            disabled={wsStatus !== "connected"}
+            title="Send a test ping to the backend WebSocket"
+          >
+            Test WebSocket
+          </button>
+
+          {(wsStatus === "disconnected" || wsStatus === "error") && (
+            <button type="button" className="btn btn-small btn-primary" onClick={handleReconnect}>
+              Reconnect
+            </button>
+          )}
+        </div>
+      </section>
+      </div>
     </div>
   );
 }

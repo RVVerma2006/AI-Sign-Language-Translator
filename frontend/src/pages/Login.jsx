@@ -8,13 +8,12 @@ import { isValidEmail, loginUser } from "../services/authService";
 function Login({
   onNavigate,
   onLoginSuccess,
-  noticeMessage = "",
+  onShowToast,
   prefilledEmail = "",
 }) {
   const [email, setEmail] = useState(prefilledEmail);
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
-  const [formError, setFormError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -25,27 +24,37 @@ function Login({
 
   const validate = () => {
     const errors = {};
-    if (!isValidEmail(email)) {
-      errors.email = "Enter a valid email address.";
+    if (!email.trim()) {
+      errors.email = "Please enter your email address.";
+    } else if (!isValidEmail(email)) {
+      errors.email = "Please enter a valid email address (for example, name@example.com).";
     }
     if (!password) {
-      errors.password = "Password is required.";
+      errors.password = "Please enter your password.";
     }
     setFieldErrors(errors);
-    return Object.keys(errors).length === 0;
+
+    const firstError = errors.email || errors.password;
+    if (firstError) {
+      onShowToast?.({ type: "error", message: firstError });
+      return false;
+    }
+    return true;
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    setFormError("");
     if (!validate()) return;
 
     setIsSubmitting(true);
     try {
-      const session = loginUser({ email, password, rememberMe: true });
+      const session = await loginUser({ email, password, rememberMe: true });
       onLoginSuccess(session);
     } catch (error) {
-      setFormError(error.message || "Unable to sign in.");
+      onShowToast?.({
+        type: "error",
+        message: error.message || "Unable to sign in.",
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -65,18 +74,6 @@ function Login({
         </button>
       }
     >
-      {noticeMessage && (
-        <div className="auth-banner auth-banner-success" role="status">
-          {noticeMessage}
-        </div>
-      )}
-
-      {formError && (
-        <div className="auth-banner auth-banner-error" role="alert">
-          {formError}
-        </div>
-      )}
-
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         <AuthField
           id="login-email"
@@ -86,7 +83,7 @@ function Login({
           autoComplete="email"
           icon={<MailIcon />}
           value={email}
-          error={fieldErrors.email}
+          hasError={Boolean(fieldErrors.email)}
           onChange={(e) => {
             setEmail(e.target.value);
             if (fieldErrors.email) {
@@ -107,7 +104,7 @@ function Login({
           }}
           placeholder="Enter your password"
           autoComplete="current-password"
-          error={fieldErrors.password}
+          hasError={Boolean(fieldErrors.password)}
         />
 
         <div className="auth-links-row">

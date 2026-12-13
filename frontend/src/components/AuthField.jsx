@@ -6,7 +6,7 @@ function AuthField({
   onChange,
   placeholder,
   autoComplete,
-  error = "",
+  hasError = false,
   icon = null,
   inputMode,
   maxLength,
@@ -29,17 +29,15 @@ function AuthField({
           inputMode={inputMode}
           maxLength={maxLength}
           className={`auth-input ${!icon ? "auth-input-no-icon" : ""} ${
-            error ? "auth-input-error" : ""
+            hasError ? "auth-input-error" : ""
           }`}
           placeholder={placeholder}
           autoComplete={autoComplete}
           value={value}
           onChange={onChange}
-          aria-invalid={Boolean(error)}
+          aria-invalid={hasError}
         />
       </div>
-
-      {error && <span className="auth-field-error">{error}</span>}
     </div>
   );
 }

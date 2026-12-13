@@ -6,8 +6,10 @@ import logging
 from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.auth import router as auth_router
 from app.api.landmarks import router as landmarks_router
 from app.config import get_settings
+from app.db.database import check_database_connection, init_database_tables
 from app.services.gesture_recognition import get_recognition_coordinator
 from app.websocket_handler import handle_translation_websocket
 
@@ -22,13 +24,22 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Load installed gesture recognition models once at backend startup."""
+    """Load installed gesture recognition models and verify database at startup."""
     coordinator = get_recognition_coordinator()
     status = coordinator.get_status()
     logger.info(
         "Gesture recognition startup status: %s (model_loaded=%s)",
         status["recognition_status"],
         status["model_loaded"],
+    )
+    init_database_tables()
+    db_status = check_database_connection()
+    logger.info(
+        "Database startup status: connected=%s (dialect=%s, database=%s, tables=%s)",
+        db_status["connected"],
+        db_status["dialect"],
+        db_status["database"],
+        db_status["tables"],
     )
     yield
 
@@ -40,6 +51,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.include_router(auth_router)
 app.include_router(landmarks_router)
 
 # Allow requests from the React Vite development server
@@ -66,8 +78,9 @@ async def root() -> dict[str, str]:
 
 @app.get("/health")
 async def health_check() -> dict[str, object]:
-    """Return service health and gesture model readiness status."""
+    """Return service health, gesture model readiness, and database connectivity status."""
     status = get_recognition_coordinator().get_status()
+    db_status = check_database_connection()
     return {
         "status": "healthy",
         "service": settings.app_name,
@@ -75,6 +88,9 @@ async def health_check() -> dict[str, object]:
         "model_loaded": status["model_loaded"],
         "model_version": status.get("static", {}).get("model_version"),
         "recognition_status": status["recognition_status"],
+        "database_connected": db_status["connected"],
+        "database_dialect": db_status["dialect"],
+        "database": db_status["database"],
     }
 
 

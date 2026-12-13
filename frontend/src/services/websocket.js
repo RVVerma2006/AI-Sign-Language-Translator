@@ -3,7 +3,9 @@
  * Handles automatic reconnection with exponential backoff and clean teardown.
  */
 
-const DEFAULT_WS_URL = import.meta.env.VITE_WS_URL || "ws://localhost:8000/ws/translate";
+import { getWebSocketUrl } from "./apiConfig";
+
+const DEFAULT_WS_URL = getWebSocketUrl();
 
 export class TranslationWebSocketService {
   constructor(url = DEFAULT_WS_URL) {
