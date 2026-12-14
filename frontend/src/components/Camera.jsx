@@ -9,7 +9,7 @@ import {
   extractHandLandmarks,
 } from "../services/landmarkExtractor";
 
-const LANDMARK_SEND_INTERVAL_MS = 100;
+const LANDMARK_SEND_INTERVAL_MS = 75;
 
 function formatCameraError(err) {
   switch (err?.name) {
@@ -214,7 +214,7 @@ function Camera({ onLandmarksFrame, onDetectionChange }) {
     try {
       const [mediaResult, landmarkerResult] = await Promise.allSettled([
         navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
+          video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
           audio: false,
         }),
         ensureLandmarker(),

@@ -12,6 +12,7 @@ const STATUS_LABELS = {
 
 function Home({ user, onNavigate, onLogout }) {
   const wsServiceRef = useRef(null);
+  const inFlightFrameRef = useRef({ active: false, sentAt: 0 });
   const [wsStatus, setWsStatus] = useState("connecting");
   const [wsError, setWsError] = useState("");
   const [accumulatedText, setAccumulatedText] = useState("");
@@ -36,6 +37,9 @@ function Home({ user, onNavigate, onLogout }) {
         if (status === "connected") {
           setWsError("");
         }
+        if (status !== "connected") {
+          inFlightFrameRef.current.active = false;
+        }
       },
       onMessage: (data) => {
         if (data?.type === "text_update") {
@@ -47,6 +51,10 @@ function Home({ user, onNavigate, onLogout }) {
             }));
           }
           return;
+        }
+
+        if (data?.recognition || data?.type === "error") {
+          inFlightFrameRef.current.active = false;
         }
 
         if (data?.recognition) {
@@ -93,7 +101,20 @@ function Home({ user, onNavigate, onLogout }) {
   }, []);
 
   const handleLandmarksFrame = useCallback((payload) => {
-    wsServiceRef.current?.sendJson(payload);
+    const now = performance.now();
+    const inFlight = inFlightFrameRef.current;
+
+    // Avoid queuing stale landmark frames when network/backend RTT is slower than frame rate.
+    if (payload?.hand_count > 0 && inFlight.active && now - inFlight.sentAt < 600) {
+      return;
+    }
+
+    const sent = wsServiceRef.current?.sendJson(payload);
+    if (sent && payload?.hand_count > 0) {
+      inFlightFrameRef.current = { active: true, sentAt: now };
+    } else if (payload?.hand_count === 0) {
+      inFlightFrameRef.current.active = false;
+    }
   }, []);
 
   const handleDetectionChange = useCallback((summary) => {

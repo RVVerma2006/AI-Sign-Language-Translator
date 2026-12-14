@@ -122,6 +122,105 @@ def _load_metadata_file(metadata_path: Optional[Path]) -> Dict[str, Any]:
     return raw
 
 
+def _build_numpy_mlp_predictor(model: Any) -> Optional[Callable[[np.ndarray], np.ndarray]]:
+    """Extract a zero-overhead NumPy forward pass for feed-forward Keras MLP models."""
+    layers = getattr(model, "layers", None)
+    if not layers:
+        return None
+
+    ops: List[tuple[Any, ...]] = []
+    for layer in layers:
+        layer_type = layer.__class__.__name__
+        if layer_type in {"InputLayer", "Dropout"}:
+            continue
+
+        if layer_type == "Dense":
+            weights = layer.get_weights()
+            if not weights:
+                return None
+            kernel = np.asarray(weights[0], dtype=np.float32)
+            bias = (
+                np.asarray(weights[1], dtype=np.float32)
+                if len(weights) > 1
+                else np.zeros(kernel.shape[-1], dtype=np.float32)
+            )
+            act_name = getattr(getattr(layer, "activation", None), "__name__", "linear")
+            if act_name not in {"linear", "relu", "softmax"}:
+                return None
+            ops.append(("dense", kernel, bias, act_name))
+            continue
+
+        if layer_type == "BatchNormalization":
+            weights = [np.asarray(w, dtype=np.float32) for w in layer.get_weights()]
+            if len(weights) < 2:
+                return None
+            idx = 0
+            if getattr(layer, "scale", True):
+                gamma = weights[idx]
+                idx += 1
+            else:
+                gamma = np.ones_like(weights[-1])
+            if getattr(layer, "center", True):
+                beta = weights[idx]
+                idx += 1
+            else:
+                beta = np.zeros_like(weights[-1])
+            if idx + 1 >= len(weights):
+                return None
+            moving_mean = weights[idx]
+            moving_variance = weights[idx + 1]
+            eps = np.float32(getattr(layer, "epsilon", 1e-3))
+            scale = gamma / np.sqrt(moving_variance + eps)
+            offset = beta - moving_mean * scale
+            ops.append(("bn", scale, offset))
+            continue
+
+        return None
+
+    if not ops:
+        return None
+
+    def _forward(batch: np.ndarray) -> np.ndarray:
+        x = np.asarray(batch, dtype=np.float32)
+        for op in ops:
+            if op[0] == "dense":
+                x = x @ op[1] + op[2]
+                act = op[3]
+                if act == "relu":
+                    np.maximum(x, 0.0, out=x)
+                elif act == "softmax":
+                    shifted = x - np.max(x, axis=-1, keepdims=True)
+                    exp_x = np.exp(shifted)
+                    x = exp_x / np.sum(exp_x, axis=-1, keepdims=True)
+            else:
+                x = x * op[1] + op[2]
+        return x
+
+    return _forward
+
+
+def _build_fast_predictor(model: Any) -> Optional[Callable[[np.ndarray], np.ndarray]]:
+    """Build the fastest available inference callable for a loaded model."""
+    numpy_predictor = _build_numpy_mlp_predictor(model)
+    if numpy_predictor is not None:
+        return numpy_predictor
+
+    if getattr(model, "layers", None) and callable(model):
+        try:
+            import tensorflow as tf
+
+            compiled = tf.function(lambda x: model(x, training=False))
+
+            def _tf_forward(batch: np.ndarray) -> np.ndarray:
+                return np.asarray(compiled(batch), dtype=np.float32)
+
+            return _tf_forward
+        except Exception:
+            return None
+
+    return None
+
+
 class BaseGestureRecognizer(ABC):
     """Abstract base interface for static and dynamic sign language recognizers."""
 
@@ -142,6 +241,7 @@ class BaseGestureRecognizer(ABC):
         self._model_loader = model_loader or _load_keras_model
 
         self.model: Any = None
+        self._fast_predictor: Optional[Callable[[np.ndarray], np.ndarray]] = None
         self.labels: List[str] = []
         self.metadata: Dict[str, Any] = {}
         self.model_version: Optional[str] = None
@@ -191,6 +291,7 @@ class BaseGestureRecognizer(ABC):
         self._load_error = None
         if not self.model_installed or self.model_path is None:
             self.model = None
+            self._fast_predictor = None
             return RecognitionStatus.MODEL_NOT_INSTALLED
 
         try:
@@ -200,6 +301,7 @@ class BaseGestureRecognizer(ABC):
             self._validate_loaded_model(loaded_model, loaded_labels, loaded_meta)
 
             self.model = loaded_model
+            self._fast_predictor = _build_fast_predictor(loaded_model)
             self.labels = loaded_labels
             self.metadata = loaded_meta
             self.model_version = loaded_meta.get("model_version")
@@ -207,6 +309,7 @@ class BaseGestureRecognizer(ABC):
         except Exception as exc:
             logger.exception("Failed to load %s gesture model: %s", self.mode.value, exc)
             self.model = None
+            self._fast_predictor = None
             self.labels = []
             self.metadata = {}
             self.model_version = None
@@ -216,10 +319,17 @@ class BaseGestureRecognizer(ABC):
     def unload_model(self) -> None:
         """Release model reference from memory."""
         self.model = None
+        self._fast_predictor = None
         self.labels = []
         self.metadata = {}
         self.model_version = None
         self._load_error = None
+
+    def _predict_batch(self, batch: np.ndarray) -> Any:
+        """Run fast inference when available, falling back to Keras model.predict()."""
+        if self._fast_predictor is not None:
+            return self._fast_predictor(batch)
+        return self.model.predict(batch, verbose=0)
 
     def get_status(self) -> Dict[str, Any]:
         """Return serializable diagnostic status for health and API inspection."""
@@ -296,7 +406,7 @@ class StaticGestureRecognizer(BaseGestureRecognizer):
         features = encode_static_features(payload.hands)
 
         try:
-            raw_output = self.model.predict(features[np.newaxis, ...], verbose=0)
+            raw_output = self._predict_batch(features[np.newaxis, ...])
             probabilities = np.asarray(raw_output, dtype=np.float32).reshape(-1)
             if probabilities.size == 0 or not np.all(np.isfinite(probabilities)):
                 raise ValueError("Model returned empty or non-finite probabilities.")
@@ -404,7 +514,7 @@ class DynamicGestureRecognizer(BaseGestureRecognizer):
 
         sequence_tensor = np.stack(self._sequence_buffer, axis=0)[np.newaxis, ...]
         try:
-            raw_output = self.model.predict(sequence_tensor, verbose=0)
+            raw_output = self._predict_batch(sequence_tensor)
             probabilities = np.asarray(raw_output, dtype=np.float32).reshape(-1)
             best_idx = int(np.argmax(probabilities))
             confidence = float(np.clip(probabilities[best_idx], 0.0, 1.0))

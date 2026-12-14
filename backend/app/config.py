@@ -27,10 +27,10 @@ class Settings(BaseSettings):
     static_metadata_filename: str = "model_metadata.json"
     dynamic_model_filename: str = "dynamic_sign_classifier.keras"
     dynamic_labels_filename: str = "dynamic_sign_labels.json"
-    recognition_confidence_threshold: float = 0.85
-    smoothing_window_size: int = 5
-    smoothing_min_consensus: int = 3
-    repeat_release_frames: int = 3
+    recognition_confidence_threshold: float = 0.75
+    smoothing_window_size: int = 4
+    smoothing_min_consensus: int = 2
+    repeat_release_frames: int = 2
 
     # Database configuration (supports local MySQL or cloud DATABASE_URL)
     database_url: Optional[str] = None
