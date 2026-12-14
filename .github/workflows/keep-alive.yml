@@ -2,8 +2,11 @@ name: Keep Render Backend Alive
 
 on:
   schedule:
-    # Ping every 9 minutes to stay safely inside Render's 15-minute idle spin-down window.
-    - cron: "*/9 * * * *"
+    # Active only from 6:00 AM to 12:00 AM IST (UTC+05:30 -> 00:30 to 18:29 UTC).
+    # Stops pinging after 11:57 PM IST so Render sleeps overnight (12:00 AM - 6:00 AM IST).
+    - cron: "30,39,48,57 0 * * *"
+    - cron: "*/9 1-17 * * *"
+    - cron: "0,9,18,27 18 * * *"
   workflow_dispatch:
 
 concurrency:
