@@ -214,7 +214,12 @@ function Camera({ onLandmarksFrame, onDetectionChange }) {
     try {
       const [mediaResult, landmarkerResult] = await Promise.allSettled([
         navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
+          video: {
+            width: { ideal: 640 },
+            height: { ideal: 360 },
+            aspectRatio: { ideal: 16 / 9 },
+            facingMode: "user",
+          },
           audio: false,
         }),
         ensureLandmarker(),
