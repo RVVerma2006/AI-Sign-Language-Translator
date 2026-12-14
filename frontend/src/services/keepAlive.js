@@ -1,13 +1,14 @@
 import { API_BASE_URL } from "./apiConfig";
 
-export const WAKEUP_INTERVAL_MS = 10 * 60 * 1000; // 10 minutes
+export const WAKEUP_INTERVAL_MS = 9 * 60 * 1000; // 9 minutes
+export const WAKEUP_TIMEOUT_MS = 70000; // Allow Render cold starts (~50s+) to finish
 
 /**
  * Ping the backend /health endpoint so Render stays warm while the app is open.
  */
 export async function wakeUpBackend() {
   const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+  const timeoutId = window.setTimeout(() => controller.abort(), WAKEUP_TIMEOUT_MS);
 
   try {
     await fetch(`${API_BASE_URL}/health`, {
